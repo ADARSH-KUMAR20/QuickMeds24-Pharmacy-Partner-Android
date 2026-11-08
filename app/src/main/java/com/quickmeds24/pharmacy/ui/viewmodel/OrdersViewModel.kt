@@ -189,8 +189,12 @@ class OrdersViewModel(
      * When 15 seconds hit, the system wakes the phone, turns on the screen, and launches the alert!
      */
     fun scheduleKilledAppTest(context: Context, delaySeconds: Int = 15) {
-        OrderAlarmReceiver.scheduleAlarm(context, delaySeconds * 1000L)
-        _killedAppTestStatus.value = "Alarm scheduled in ${delaySeconds}s! Kill/swipe app away & lock screen now."
+        try {
+            OrderAlarmReceiver.scheduleAlarm(context, delaySeconds * 1000L)
+            _killedAppTestStatus.value = "Alarm scheduled in ${delaySeconds}s! Kill/swipe app away & lock screen now."
+        } catch (e: Exception) {
+            _killedAppTestStatus.value = "Failed: ${e.message}"
+        }
 
         viewModelScope.launch {
             delay(10_000)
