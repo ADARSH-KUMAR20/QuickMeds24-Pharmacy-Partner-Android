@@ -6,12 +6,22 @@ Native Android application built for pharmacy store counters to receive, inspect
 
 ## 📱 App Highlights & Architecture
 
-- **Clean Jetpack Compose & Material 3 UI**:
-  - Emerald Green (`#059669`) and White color palette aligned with QuickMeds24 branding.
-  - Live 5-minute SLA countdown badge with automatic urgency states:
-    - **Green (> 3m)**: Normal intake buffer
-    - **Yellow (1m - 3m)**: Attention required
-    - **Flashing Red (< 1m)**: Critical SLA breach warning
+- **Uber / Swiggy Style Incoming Order Engine (Foreground, Background & App Killed)**:
+  - **Full-Screen Lockscreen Alert (`IncomingOrderAlertActivity`)**:
+    - Uses `showWhenLocked="true"`, `turnScreenOn="true"`, and `USE_FULL_SCREEN_INTENT`.
+    - Automatically wakes up the phone and turns on the screen even when the device is locked!
+  - **Heads-Up High Priority Notification**:
+    - High-importance notification channel with sound and continuous rhythmic vibration pattern.
+  - **Background Foreground Service (`PharmacyForegroundService`)**:
+    - Persistent partner service running with `START_STICKY`, exactly like Uber Driver / Swiggy Partner apps.
+    - Listens in the background when the app is minimized or the screen is off.
+  - **Killed App Wakeup (`OrderAlarmReceiver` via `AlarmManager`)**:
+    - Even if the app process is terminated or swiped away from Recents, the scheduled alarm wakes the device from deep Doze mode, acquires a CPU `WakeLock`, and launches the full-screen order accept screen!
+  - **Interactive Uber-Style Overlay (`UberIncomingOrderOverlay`)**:
+    - Pulsing radar ripple wave animation.
+    - Circular countdown progress ring ticking down live (`%02d:%02d`).
+    - Prominent **"YOU RECEIVE (90% DIRECT UPI)"** net payout card.
+    - Big **ACCEPT ORDER** and **Decline** buttons with instant sound/vibration cutoff.
 - **Partner Economics (90% Direct UPI Settlement)**:
   - Flat 10% platform commission guarantee.
   - Transparent itemized revenue breakdown on every order.
@@ -22,8 +32,6 @@ Native Android application built for pharmacy store counters to receive, inspect
   - `PharmacyApiService`: Clean, modular interface.
   - `MockPharmacyApiServiceImpl`: Realistic mock implementation with thread safety (`Mutex`), seeded medicine catalog (Dolo 650, Augmentin 625, Pan-D, Azithral), and incoming order simulation.
   - Ready for 1-line swap to Retrofit/Ktor backend (`http://10.0.2.2:4000/api`).
-- **Simulate Order Button**:
-  - Pharmacists and developers can trigger instant live customer orders to test countdowns, vibrations, and alerts with one tap.
 
 ---
 
@@ -39,6 +47,7 @@ apps/pharmacy-android/
 │           ├── AndroidManifest.xml
 │           ├── java/com/quickmeds24/pharmacy/
 │           │   ├── MainActivity.kt
+│           │   ├── IncomingOrderAlertActivity.kt      # Wakes locked phone with full-screen alert
 │           │   ├── data/
 │           │   │   ├── api/
 │           │   │   │   ├── PharmacyApiService.kt
@@ -48,7 +57,13 @@ apps/pharmacy-android/
 │           │   │   │   └── PharmacyProfile.kt
 │           │   │   └── repository/
 │           │   │       └── PharmacyRepository.kt
+│           │   ├── receiver/
+│           │   │   └── OrderAlarmReceiver.kt          # Wakes phone from Doze even if app was killed
+│           │   ├── service/
+│           │   │   └── PharmacyForegroundService.kt   # Persistent background listener
 │           │   └── ui/
+│           │       ├── components/
+│           │       │   └── UberIncomingOrderOverlay.kt# Uber-style circular countdown & ripple
 │           │       ├── screens/
 │           │       │   ├── MainScreen.kt
 │           │       │   ├── DashboardScreen.kt
@@ -57,9 +72,6 @@ apps/pharmacy-android/
 │           │       │   ├── OrderConfirmationDialog.kt
 │           │       │   └── RejectOrderDialog.kt
 │           │       ├── theme/
-│           │       │   ├── Color.kt
-│           │       │   ├── Theme.kt
-│           │       │   └── Type.kt
 │           │       └── viewmodel/
 │           │           ├── OrdersViewModel.kt
 │           │           └── ProfileViewModel.kt
@@ -73,33 +85,23 @@ apps/pharmacy-android/
 │               └── xml/
 │                   ├── backup_rules.xml
 │                   └── data_extraction_rules.xml
-├── gradle/
-│   ├── libs.versions.toml
-│   └── wrapper/
-│       └── gradle-wrapper.properties
-├── build.gradle.kts
-├── settings.gradle.kts
-├── gradle.properties
-└── gradlew
+├── gradle/libs.versions.toml
+├── build.gradle.kts & settings.gradle.kts
+└── README.md
 ```
 
 ---
 
-## 🚀 How to Open and Run in Android Studio
+## 🧪 How to Test Foreground, Background & Killed-App Scenarios
 
-1. **Launch Android Studio**.
-2. Select **File > Open...** (or click **Open** on the Welcome screen).
-3. Navigate to:
-   ```
-   apps/pharmacy-android
-   ```
-   *(Or the root `pharma-platform` repository if importing the whole repo)*.
-4. Android Studio will automatically recognize the Gradle project and trigger Gradle Sync using its bundled Java 17 runtime.
-5. Select a device (Android Emulator e.g. Pixel 8 / Pixel 7, or connected physical phone with USB Debugging enabled).
-6. Click the green **Run** ▶ button (or press `Shift + F10`).
-7. The app will launch with:
-   - **Dashboard**: Today's KPIs, 90% Net Payout Card, and active SLA orders.
-   - **Simulate Button**: Tap "Simulate" to test new incoming order alerts immediately!
-   - **Live Orders**: Filter by Pending, Preparing, In Transit, and Completed.
-   - **Profile & UPI**: Configure UPI settlement VPA and connect Marg ERP / eVitalRx.
-
+1. **Test 1: App in Foreground**:
+   - Open app -> Tap **"Alert Now"** on the Dashboard.
+   - Screen vibrates and rings -> Fullscreen Uber-style card with circular SLA countdown appears.
+2. **Test 2: App in Background / Minimized**:
+   - On Dashboard, turn ON **"Background Service"**.
+   - Press Home to minimize the app or lock the screen.
+   - In 35 seconds, the phone screen turns ON, wakes the lock screen, vibrates, and presents the incoming order alert!
+3. **Test 3: App Completely Killed / Swiped Away**:
+   - On Dashboard, tap **"Test in 15s"** (under "Test App Killed Scenario").
+   - Immediately **swipe the app away from Recent Apps (Kill App)** and **press power button to lock your screen**.
+   - Wait 15 seconds: Android's `AlarmManager` wakes up the device from deep sleep, vibrates, plays the alert chime, and launches the full-screen order accept screen directly over your lock screen!

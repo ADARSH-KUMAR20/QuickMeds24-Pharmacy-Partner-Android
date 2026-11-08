@@ -9,6 +9,8 @@ import com.quickmeds24.pharmacy.data.model.OrderItem
 import com.quickmeds24.pharmacy.data.model.OrderRequestStatus
 import com.quickmeds24.pharmacy.data.model.OrderStatus
 import com.quickmeds24.pharmacy.data.repository.PharmacyRepository
+import com.quickmeds24.pharmacy.receiver.OrderAlarmReceiver
+import com.quickmeds24.pharmacy.service.PharmacyForegroundService
 import com.quickmeds24.pharmacy.util.OrderAlertManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -47,6 +49,14 @@ class OrdersViewModel(
     // Uber-Style incoming order alert modal
     private val _incomingUberAlert = MutableStateFlow<Order?>(null)
     val incomingUberAlert: StateFlow<Order?> = _incomingUberAlert.asStateFlow()
+
+    // Background service running status
+    private val _isForegroundServiceActive = MutableStateFlow(false)
+    val isForegroundServiceActive: StateFlow<Boolean> = _isForegroundServiceActive.asStateFlow()
+
+    // Status message for killed app alarm test
+    private val _killedAppTestStatus = MutableStateFlow<String?>(null)
+    val killedAppTestStatus: StateFlow<String?> = _killedAppTestStatus.asStateFlow()
 
     // Auto-order timer simulator
     private val _isAutoTimerRunning = MutableStateFlow(false)
@@ -143,17 +153,15 @@ class OrdersViewModel(
 
     /**
      * Simulates an incoming customer order, triggers Android system notification,
-     * and awakens the Uber-style high urgency alert overlay on screen!
+     * and awakens the Uber-style high urgency alert overlay on screen.
      */
     fun simulateCustomerOrder(context: Context? = null) {
         viewModelScope.launch {
             val result = repository.simulateIncomingCustomerOrder()
             result.onSuccess { newOrder ->
-                // 1. Awaken Uber-style component
                 _incomingUberAlert.value = newOrder
                 _selectedTab.value = OrderFilterTab.PENDING
 
-                // 2. Fire high-priority notification & heads-up banner
                 context?.let {
                     OrderAlertManager.showOrderNotification(it, newOrder)
                 }
@@ -162,8 +170,36 @@ class OrdersViewModel(
     }
 
     /**
-     * Toggles an automated timer that generates customer orders every 35 seconds,
-     * firing local notifications and awakening the Uber order overlay.
+     * Toggles the background Foreground Service like Uber Driver / Swiggy Partner.
+     * Keeps running when minimized or screen off.
+     */
+    fun toggleForegroundService(context: Context) {
+        if (_isForegroundServiceActive.value) {
+            PharmacyForegroundService.stop(context)
+            _isForegroundServiceActive.value = false
+        } else {
+            PharmacyForegroundService.start(context)
+            _isForegroundServiceActive.value = true
+        }
+    }
+
+    /**
+     * Tests app killed scenario: Schedules an Alarm via Android's AlarmManager for 15 seconds.
+     * Pharmacist can swipe away / kill the app and lock the screen.
+     * When 15 seconds hit, the system wakes the phone, turns on the screen, and launches the alert!
+     */
+    fun scheduleKilledAppTest(context: Context, delaySeconds: Int = 15) {
+        OrderAlarmReceiver.scheduleAlarm(context, delaySeconds * 1000L)
+        _killedAppTestStatus.value = "Alarm scheduled in ${delaySeconds}s! Kill/swipe app away & lock screen now."
+
+        viewModelScope.launch {
+            delay(10_000)
+            _killedAppTestStatus.value = null
+        }
+    }
+
+    /**
+     * Toggles an automated timer that generates customer orders every 35 seconds.
      */
     fun toggleAutoTimer(context: Context) {
         if (_isAutoTimerRunning.value) {

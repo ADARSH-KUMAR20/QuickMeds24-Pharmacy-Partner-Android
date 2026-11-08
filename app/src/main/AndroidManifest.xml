@@ -6,6 +6,11 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:allowBackup="true"
@@ -16,6 +21,8 @@
         android:roundIcon="@drawable/ic_quickmeds_emblem"
         android:supportsRtl="true"
         android:theme="@style/Theme.QuickMeds24Pharmacy">
+
+        <!-- Main Dashboard Activity -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -25,6 +32,35 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Fullscreen Lockscreen Uber-Style Incoming Order Alert Activity -->
+        <activity
+            android:name=".IncomingOrderAlertActivity"
+            android:exported="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:showOnLockScreen="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.QuickMeds24Pharmacy.FullScreenAlert" />
+
+        <!-- Foreground Service listening for rapid orders in background -->
+        <service
+            android:name=".service.PharmacyForegroundService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- Alarm Receiver that wakes device from Doze mode even if app was killed -->
+        <receiver
+            android:name=".receiver.OrderAlarmReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
     </application>
 
 </manifest>

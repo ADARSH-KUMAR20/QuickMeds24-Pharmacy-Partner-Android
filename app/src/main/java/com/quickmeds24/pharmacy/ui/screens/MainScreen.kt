@@ -81,10 +81,11 @@ enum class NavigationTab(
 @Composable
 fun MainScreen(
     ordersViewModel: OrdersViewModel = viewModel(),
-    profileViewModel: ProfileViewModel = viewModel()
+    profileViewModel: ProfileViewModel = viewModel(),
+    initialTab: NavigationTab = NavigationTab.DASHBOARD
 ) {
     val context = LocalContext.current
-    var currentTab by remember { mutableStateOf(NavigationTab.DASHBOARD) }
+    var currentTab by remember(initialTab) { mutableStateOf(initialTab) }
 
     val pendingCount by ordersViewModel.pendingCount.collectAsState()
     val profile by profileViewModel.profile.collectAsState()

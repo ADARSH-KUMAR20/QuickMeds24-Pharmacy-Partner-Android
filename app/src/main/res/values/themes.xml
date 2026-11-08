@@ -4,5 +4,12 @@
         <item name="android:statusBarColor">#059669</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
-</resources>
 
+    <!-- Full-screen Uber-style incoming alert on lock screen / background -->
+    <style name="Theme.QuickMeds24Pharmacy.FullScreenAlert" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

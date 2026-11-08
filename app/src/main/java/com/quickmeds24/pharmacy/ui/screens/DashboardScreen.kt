@@ -23,8 +23,10 @@ import androidx.compose.material.icons.filled.AddAlert
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeliveryDining
 import androidx.compose.material.icons.filled.LocalPharmacy
+import androidx.compose.material.icons.filled.LockClock
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -84,6 +86,8 @@ fun DashboardScreen(
     val orders by ordersViewModel.orders.collectAsState()
     val clockMs by ordersViewModel.currentClockMs.collectAsState()
     val isAutoTimerRunning by ordersViewModel.isAutoTimerRunning.collectAsState()
+    val isForegroundServiceActive by ordersViewModel.isForegroundServiceActive.collectAsState()
+    val killedAppTestStatus by ordersViewModel.killedAppTestStatus.collectAsState()
 
     val pendingOrders = orders.filter { it.status == OrderRequestStatus.PENDING }
 
@@ -197,7 +201,7 @@ fun DashboardScreen(
             }
         }
 
-        // 2. Uber-Style Incoming Order Simulation Trigger & Auto-Timer
+        // 2. Uber-Style Incoming Order Simulation Trigger, Background Service & Killed App Test
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -206,6 +210,7 @@ fun DashboardScreen(
                 border = androidx.compose.foundation.BorderStroke(1.5.dp, EmeraldPrimary.copy(alpha = 0.4f))
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
+                    // Header + Alert Now Button
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -217,7 +222,7 @@ fun DashboardScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
                                     .background(EmeraldPrimary),
                                 contentAlignment = Alignment.Center
@@ -238,7 +243,7 @@ fun DashboardScreen(
                                     color = EmeraldDark
                                 )
                                 Text(
-                                    text = "Awakens fullscreen overlay with audio, vibration & SLA ring",
+                                    text = "Wakes locked screen with vibration, audio & SLA ring",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Slate700,
                                     fontSize = 11.sp
@@ -262,13 +267,63 @@ fun DashboardScreen(
                     Divider(color = EmeraldContainer)
                     Spacer(modifier = Modifier.height(10.dp))
 
+                    // Foreground Service Switch (Uber Partner mode)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PowerSettingsNew,
+                                contentDescription = null,
+                                tint = if (isForegroundServiceActive) EmeraldPrimary else Slate500,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = if (isForegroundServiceActive) "Background Service RUNNING" else "Background Service Offline",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isForegroundServiceActive) EmeraldDark else Slate700
+                                )
+                                Text(
+                                    text = "Listens in background when app is minimized or screen is OFF",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Slate500,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+
+                        Switch(
+                            checked = isForegroundServiceActive,
+                            onCheckedChange = { ordersViewModel.toggleForegroundService(context) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = PureWhite,
+                                checkedTrackColor = EmeraldPrimary
+                            )
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Divider(color = EmeraldContainer)
+                    Spacer(modifier = Modifier.height(10.dp))
+
                     // Auto-Timer Toggle Row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Timer,
                                 contentDescription = null,
@@ -284,7 +339,7 @@ fun DashboardScreen(
                                     color = if (isAutoTimerRunning) EmeraldDark else Slate700
                                 )
                                 Text(
-                                    text = "Simulates incoming orders automatically in the background",
+                                    text = "Fires incoming orders on a timer continuously",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Slate500,
                                     fontSize = 11.sp
@@ -300,6 +355,70 @@ fun DashboardScreen(
                                 checkedTrackColor = EmeraldPrimary
                             )
                         )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Divider(color = EmeraldContainer)
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Test App Killed Scenario (AlarmManager trigger)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LockClock,
+                                contentDescription = null,
+                                tint = AmberWarning,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = "Test App Killed Scenario",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Slate900
+                                )
+                                Text(
+                                    text = "Schedules 15s alarm. Kill/swipe app & lock phone to test!",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Slate500,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = { ordersViewModel.scheduleKilledAppTest(context, 15) },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(text = "Test in 15s", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = AmberWarning)
+                        }
+                    }
+
+                    // Scheduled alert pill if active
+                    if (killedAppTestStatus != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = AmberWarningBg,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "⏳ ${killedAppTestStatus}",
+                                color = AmberWarning,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
                     }
                 }
             }
