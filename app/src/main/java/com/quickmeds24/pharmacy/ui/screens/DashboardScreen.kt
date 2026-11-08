@@ -20,16 +20,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AddAlert
+import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeliveryDining
 import androidx.compose.material.icons.filled.LocalPharmacy
 import androidx.compose.material.icons.filled.LockClock
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -45,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +78,7 @@ import com.quickmeds24.pharmacy.ui.theme.Slate700
 import com.quickmeds24.pharmacy.ui.theme.Slate800
 import com.quickmeds24.pharmacy.ui.theme.Slate900
 import com.quickmeds24.pharmacy.ui.viewmodel.OrdersViewModel
+import com.quickmeds24.pharmacy.util.PermissionHelper
 
 @Composable
 fun DashboardScreen(
@@ -88,6 +93,9 @@ fun DashboardScreen(
     val isAutoTimerRunning by ordersViewModel.isAutoTimerRunning.collectAsState()
     val isForegroundServiceActive by ordersViewModel.isForegroundServiceActive.collectAsState()
     val killedAppTestStatus by ordersViewModel.killedAppTestStatus.collectAsState()
+
+    val hasOverlayPermission = remember(clockMs) { PermissionHelper.canDrawOverlays(context) }
+    val isBatteryIgnored = remember(clockMs) { PermissionHelper.isBatteryOptimizationIgnored(context) }
 
     val pendingOrders = orders.filter { it.status == OrderRequestStatus.PENDING }
 
@@ -201,7 +209,69 @@ fun DashboardScreen(
             }
         }
 
-        // 2. Uber-Style Incoming Order Simulation Trigger, Background Service & Killed App Test
+        // 2. Astrotalk / Uber Style Permission Warning Banner (If not yet enabled)
+        if (!hasOverlayPermission || !isBatteryIgnored) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = AmberWarningBg),
+                    border = androidx.compose.foundation.BorderStroke(1.5.dp, AmberWarning)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(imageVector = Icons.Default.Warning, contentDescription = null, tint = AmberWarning)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Emergency Popup Access Required",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Slate900
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Text(
+                            text = "Just like Astrotalk, Uber, and Swiggy Partner apps, Android requires these two permissions to pop up over other apps (WhatsApp, YouTube) and awaken the phone when killed:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Slate700,
+                            fontSize = 12.sp
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        if (!hasOverlayPermission) {
+                            Button(
+                                onClick = { PermissionHelper.openOverlaySettings(context) },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = AmberWarning)
+                            ) {
+                                Icon(imageVector = Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("1. Enable 'Display Over Other Apps'", fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        if (!isBatteryIgnored) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = { PermissionHelper.requestIgnoreBatteryOptimization(context) },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Icon(imageVector = Icons.Default.BatteryChargingFull, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("2. Allow Unrestricted Battery Mode", fontWeight = FontWeight.Bold, color = Slate900)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Uber-Style Incoming Order Simulation Trigger, Background Service & Killed App Test
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -237,13 +307,13 @@ fun DashboardScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(
-                                    text = "Uber-Style Order Intake Controller",
+                                    text = "Emergency Order Intake Controller",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = EmeraldDark
                                 )
                                 Text(
-                                    text = "Wakes locked screen with vibration, audio & SLA ring",
+                                    text = "Rings loudly over other apps & lockscreen like Astrotalk",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = Slate700,
                                     fontSize = 11.sp
@@ -380,7 +450,7 @@ fun DashboardScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(
-                                    text = "Test App Killed Scenario",
+                                    text = "Test App Killed Scenario (Alarm Clock API)",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = Slate900
@@ -424,7 +494,7 @@ fun DashboardScreen(
             }
         }
 
-        // 3. Four KPI Metric Cards (including Partner Net Payout)
+        // 4. Four KPI Metric Cards (including Partner Net Payout)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -480,7 +550,7 @@ fun DashboardScreen(
             }
         }
 
-        // 4. Pending SLA Orders Section
+        // 5. Pending SLA Orders Section
         if (pendingOrders.isNotEmpty()) {
             item {
                 Row(
@@ -530,7 +600,7 @@ fun DashboardScreen(
             }
         }
 
-        // 5. Active In-Progress Summary
+        // 6. Active In-Progress Summary
         item {
             val inProgressCount = orders.count {
                 it.status == OrderRequestStatus.ACCEPTED && it.orderStatus != OrderStatus.COMPLETED

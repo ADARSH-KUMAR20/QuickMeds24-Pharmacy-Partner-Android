@@ -16,6 +16,7 @@ import com.quickmeds24.pharmacy.MainActivity
 import com.quickmeds24.pharmacy.R
 import com.quickmeds24.pharmacy.data.repository.PharmacyRepository
 import com.quickmeds24.pharmacy.util.OrderAlertManager
+import com.quickmeds24.pharmacy.util.PermissionHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,9 +25,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * High-reliability Foreground Service that keeps the pharmacy counter phone active
- * in the background or when the app is swiped away.
- * Emulates Uber Driver / Swiggy partner background order listener.
+ * Astrotalk / Uber style Foreground Service that keeps the pharmacy counter phone active
+ * in the background or when the app is minimized.
  */
 class PharmacyForegroundService : Service() {
 
@@ -54,10 +54,9 @@ class PharmacyForegroundService : Service() {
         orderListenerJob?.cancel()
         orderListenerJob = serviceScope.launch {
             while (isActive) {
-                // Listen every 35 seconds for incoming rapid orders (Mock / API event simulator)
+                // Check / simulate orders every 35 seconds
                 delay(35_000)
 
-                // Simulate or fetch incoming order
                 val result = repository.simulateIncomingCustomerOrder()
                 result.onSuccess { newOrder ->
                     wakeUpScreenAndLaunchOrderAlert(newOrder.orderId)
@@ -67,22 +66,37 @@ class PharmacyForegroundService : Service() {
     }
 
     private fun wakeUpScreenAndLaunchOrderAlert(orderId: String) {
-        // 1. Acquire partial wake lock to guarantee CPU execution
+        // 1. Physically turn screen ON and wake CPU
         val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        @Suppress("DEPRECATION")
         val wakeLock = powerManager?.newWakeLock(
-            PowerManager.FULL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE,
+            PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
+            PowerManager.ACQUIRE_CAUSES_WAKEUP or
+            PowerManager.ON_AFTER_RELEASE,
             "QuickMeds24:IncomingOrderWakeLock"
         )
-        wakeLock?.acquire(15_000) // 15 seconds
+        wakeLock?.acquire(30_000)
 
-        // 2. Launch full-screen alert over lock screen / background apps
-        val alertIntent = IncomingOrderAlertActivity.createIntent(this, orderId)
-        startActivity(alertIntent)
+        // 2. Play alarm siren and vibrate
+        OrderAlertManager.startAlertSoundAndVibration(this)
 
-        // 3. Post system notification
-        repository.orders.value.find { it.id == orderId || it.orderId == orderId }?.let { order ->
+        // 3. Post system heads-up notification
+        val order = repository.orders.value.find { it.id == orderId || it.orderId == orderId }
+        if (order != null) {
             OrderAlertManager.showOrderNotification(this, order)
         }
+
+        // 4. If overlay permission is enabled or on screen, launch directly over other apps
+        val alertIntent = IncomingOrderAlertActivity.createIntent(this, orderId).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+            )
+        }
+        try {
+            startActivity(alertIntent)
+        } catch (_: Exception) {}
     }
 
     private fun createPersistentNotificationChannel() {
@@ -114,7 +128,7 @@ class PharmacyForegroundService : Service() {
         return NotificationCompat.Builder(this, SERVICE_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_quickmeds_emblem)
             .setContentTitle("QuickMeds24 Partner Service: ONLINE")
-            .setContentText("Listening for 5-min rapid orders • Direct 90% UPI payouts active")
+            .setContentText("Listening for rapid customer orders (5-min SLA dispatch)")
             .setOngoing(true)
             .setContentIntent(pendingIntent)
             .setPriority(NotificationCompat.PRIORITY_LOW)
