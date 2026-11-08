@@ -42,6 +42,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,6 +75,7 @@ fun LiveOrdersScreen(
     ordersViewModel: OrdersViewModel,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val selectedTab by ordersViewModel.selectedTab.collectAsState()
     val filteredOrders by ordersViewModel.filteredOrders.collectAsState()
     val pendingCount by ordersViewModel.pendingCount.collectAsState()
@@ -151,7 +153,7 @@ fun LiveOrdersScreen(
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
-                        onClick = { ordersViewModel.simulateCustomerOrder() },
+                        onClick = { ordersViewModel.simulateCustomerOrder(context) },
                         colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
                     ) {
                         Text("Simulate Customer Order")

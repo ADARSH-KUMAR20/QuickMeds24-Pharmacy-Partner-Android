@@ -1,5 +1,9 @@
 package com.quickmeds24.pharmacy.ui.screens
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,10 +49,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.quickmeds24.pharmacy.ui.components.UberIncomingOrderOverlay
 import com.quickmeds24.pharmacy.ui.theme.EmeraldBackground
 import com.quickmeds24.pharmacy.ui.theme.EmeraldDark
 import com.quickmeds24.pharmacy.ui.theme.EmeraldPrimary
@@ -58,6 +65,7 @@ import com.quickmeds24.pharmacy.ui.theme.Slate700
 import com.quickmeds24.pharmacy.ui.theme.Slate900
 import com.quickmeds24.pharmacy.ui.viewmodel.OrdersViewModel
 import com.quickmeds24.pharmacy.ui.viewmodel.ProfileViewModel
+import com.quickmeds24.pharmacy.util.OrderAlertManager
 
 enum class NavigationTab(
     val title: String,
@@ -75,12 +83,31 @@ fun MainScreen(
     ordersViewModel: OrdersViewModel = viewModel(),
     profileViewModel: ProfileViewModel = viewModel()
 ) {
+    val context = LocalContext.current
     var currentTab by remember { mutableStateOf(NavigationTab.DASHBOARD) }
 
     val pendingCount by ordersViewModel.pendingCount.collectAsState()
     val profile by profileViewModel.profile.collectAsState()
     val orderToConfirm by ordersViewModel.orderToConfirm.collectAsState()
     val orderToReject by ordersViewModel.orderToReject.collectAsState()
+    val incomingUberAlert by ordersViewModel.incomingUberAlert.collectAsState()
+    val clockMs by ordersViewModel.currentClockMs.collectAsState()
+
+    // Request notification permission on Android 13+ (API 33+)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val permissionLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission(),
+            onResult = { /* permission result handled */ }
+        )
+        LaunchedEffect(Unit) {
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // Initialize notification channels
+    LaunchedEffect(Unit) {
+        OrderAlertManager.initChannel(context)
+    }
 
     Scaffold(
         topBar = {
@@ -231,7 +258,21 @@ fun MainScreen(
         }
     }
 
-    // Accept Confirmation Dialog
+    // 1. Uber-Style Fullscreen Incoming Order Alert
+    incomingUberAlert?.let { order ->
+        UberIncomingOrderOverlay(
+            order = order,
+            clockMs = clockMs,
+            onAccept = {
+                ordersViewModel.acceptFromUberAlert(order)
+            },
+            onDecline = {
+                ordersViewModel.declineFromUberAlert(order)
+            }
+        )
+    }
+
+    // 2. Accept Quantity Confirmation Dialog
     orderToConfirm?.let { order ->
         OrderConfirmationDialog(
             order = order,
@@ -244,7 +285,7 @@ fun MainScreen(
         )
     }
 
-    // Reject Dialog
+    // 3. Reject Dialog
     orderToReject?.let { order ->
         RejectOrderDialog(
             order = order,

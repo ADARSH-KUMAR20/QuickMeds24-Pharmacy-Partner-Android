@@ -1,5 +1,6 @@
 package com.quickmeds24.pharmacy.ui.viewmodel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.quickmeds24.pharmacy.data.model.KpiSummary
@@ -8,6 +9,8 @@ import com.quickmeds24.pharmacy.data.model.OrderItem
 import com.quickmeds24.pharmacy.data.model.OrderRequestStatus
 import com.quickmeds24.pharmacy.data.model.OrderStatus
 import com.quickmeds24.pharmacy.data.repository.PharmacyRepository
+import com.quickmeds24.pharmacy.util.OrderAlertManager
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -40,6 +43,15 @@ class OrdersViewModel(
     // 1-second dynamic clock for real-time SLA countdowns & urgency badges
     private val _currentClockMs = MutableStateFlow(System.currentTimeMillis())
     val currentClockMs: StateFlow<Long> = _currentClockMs.asStateFlow()
+
+    // Uber-Style incoming order alert modal
+    private val _incomingUberAlert = MutableStateFlow<Order?>(null)
+    val incomingUberAlert: StateFlow<Order?> = _incomingUberAlert.asStateFlow()
+
+    // Auto-order timer simulator
+    private val _isAutoTimerRunning = MutableStateFlow(false)
+    val isAutoTimerRunning: StateFlow<Boolean> = _isAutoTimerRunning.asStateFlow()
+    private var autoTimerJob: Job? = null
 
     private val _orderToConfirm = MutableStateFlow<Order?>(null)
     val orderToConfirm: StateFlow<Order?> = _orderToConfirm.asStateFlow()
@@ -95,6 +107,20 @@ class OrdersViewModel(
         _orderToReject.value = null
     }
 
+    fun dismissUberAlert() {
+        _incomingUberAlert.value = null
+    }
+
+    fun acceptFromUberAlert(order: Order) {
+        _incomingUberAlert.value = null
+        _orderToConfirm.value = order
+    }
+
+    fun declineFromUberAlert(order: Order) {
+        _incomingUberAlert.value = null
+        _orderToReject.value = order
+    }
+
     fun confirmAccept(orderId: String, items: List<OrderItem>) {
         viewModelScope.launch {
             repository.acceptOrder(orderId, items)
@@ -115,11 +141,43 @@ class OrdersViewModel(
         }
     }
 
-    fun simulateCustomerOrder() {
+    /**
+     * Simulates an incoming customer order, triggers Android system notification,
+     * and awakens the Uber-style high urgency alert overlay on screen!
+     */
+    fun simulateCustomerOrder(context: Context? = null) {
         viewModelScope.launch {
-            repository.simulateIncomingCustomerOrder()
-            // Auto switch tab to pending if new order arrives
-            _selectedTab.value = OrderFilterTab.PENDING
+            val result = repository.simulateIncomingCustomerOrder()
+            result.onSuccess { newOrder ->
+                // 1. Awaken Uber-style component
+                _incomingUberAlert.value = newOrder
+                _selectedTab.value = OrderFilterTab.PENDING
+
+                // 2. Fire high-priority notification & heads-up banner
+                context?.let {
+                    OrderAlertManager.showOrderNotification(it, newOrder)
+                }
+            }
+        }
+    }
+
+    /**
+     * Toggles an automated timer that generates customer orders every 35 seconds,
+     * firing local notifications and awakening the Uber order overlay.
+     */
+    fun toggleAutoTimer(context: Context) {
+        if (_isAutoTimerRunning.value) {
+            autoTimerJob?.cancel()
+            autoTimerJob = null
+            _isAutoTimerRunning.value = false
+        } else {
+            _isAutoTimerRunning.value = true
+            autoTimerJob = viewModelScope.launch {
+                while (isActive) {
+                    delay(35_000)
+                    simulateCustomerOrder(context)
+                }
+            }
         }
     }
 
@@ -129,4 +187,3 @@ class OrdersViewModel(
         }
     }
 }
-
