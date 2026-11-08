@@ -1,0 +1,17 @@
+/Users/adarshkumar/.gemini/antigravity/scratch/pharma-platform/apps/pharmacy-android/app/src/main/java/com/quickmeds24/pharmacy/ui/screens/ProfileScreen.kt
+/Users/adarshkumar/.gemini/antigravity/scratch/pharma-platform/apps/pharmacy-android/app/src/main/java/com/quickmeds24/pharmacy/ui/screens/RejectOrderDialog.kt
+/Users/adarshkumar/.gemini/antigravity/scratch/pharma-platform/apps/pharmacy-android/app/src/main/java/com/quickmeds24/pharmacy/ui/viewmodel/ProfileViewModel.kt
+/Users/adarshkumar/.gemini/antigravity/scratch/pharma-platform/apps/pharmacy-android/app/src/main/java/com/quickmeds24/pharmacy/data/model/Order.kt
+/Users/adarshkumar/.gemini/antigravity/scratch/pharma-platform/apps/pharmacy-android/app/src/main/java/com/quickmeds24/pharmacy/data/api/PharmacyApiService.kt
+/Users/adarshkumar/.gemini/antigravity/scratch/pharma-platform/apps/pharmacy-android/app/src/main/java/com/quickmeds24/pharmacy/ui/theme/Theme.kt
+/Users/adarshkumar/.gemini/antigravity/scratch/pharma-platform/apps/pharmacy-android/app/src/main/java/com/quickmeds24/pharmacy/ui/theme/Type.kt
+/Users/adarshkumar/.gemini/antigravity/scratch/pharma-platform/apps/pharmacy-android/app/src/main/java/com/quickmeds24/pharmacy/data/model/PharmacyProfile.kt
+/Users/adarshkumar/.gemini/antigravity/scratch/pharma-platform/apps/pharmacy-android/app/src/main/java/com/quickmeds24/pharmacy/ui/theme/Color.kt
+/Users/adarshkumar/.gemini/antigravity/scratch/pharma-platform/apps/pharmacy-android/app/src/main/java/com/quickmeds24/pharmacy/ui/screens/DashboardScreen.kt
+/Users/adarshkumar/.gemini/antigravity/scratch/pharma-platform/apps/pharmacy-android/app/src/main/java/com/quickmeds24/pharmacy/ui/viewmodel/OrdersViewModel.kt
+/Users/adarshkumar/.gemini/antigravity/scratch/pharma-platform/apps/pharmacy-android/app/src/main/java/com/quickmeds24/pharmacy/data/repository/PharmacyRepository.kt
+/Users/adarshkumar/.gemini/antigravity/scratch/pharma-platform/apps/pharmacy-android/app/src/main/java/com/quickmeds24/pharmacy/MainActivity.kt
+/Users/adarshkumar/.gemini/antigravity/scratch/pharma-platform/apps/pharmacy-android/app/src/main/java/com/quickmeds24/pharmacy/ui/screens/LiveOrdersScreen.kt
+/Users/adarshkumar/.gemini/antigravity/scratch/pharma-platform/apps/pharmacy-android/app/src/main/java/com/quickmeds24/pharmacy/ui/screens/MainScreen.kt
+/Users/adarshkumar/.gemini/antigravity/scratch/pharma-platform/apps/pharmacy-android/app/src/main/java/com/quickmeds24/pharmacy/ui/screens/OrderConfirmationDialog.kt
+/Users/adarshkumar/.gemini/antigravity/scratch/pharma-platform/apps/pharmacy-android/app/src/main/java/com/quickmeds24/pharmacy/data/api/MockPharmacyApiServiceImpl.kt

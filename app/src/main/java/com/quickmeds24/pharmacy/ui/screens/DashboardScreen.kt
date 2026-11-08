@@ -1,8 +1,6 @@
 package com.quickmeds24.pharmacy.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,13 +48,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.quickmeds24.pharmacy.data.model.Order
 import com.quickmeds24.pharmacy.data.model.OrderRequestStatus
+import com.quickmeds24.pharmacy.data.model.OrderStatus
 import com.quickmeds24.pharmacy.data.model.UrgencyLevel
 import com.quickmeds24.pharmacy.ui.theme.AmberWarning
 import com.quickmeds24.pharmacy.ui.theme.AmberWarningBg
 import com.quickmeds24.pharmacy.ui.theme.EmeraldBackground
 import com.quickmeds24.pharmacy.ui.theme.EmeraldContainer
 import com.quickmeds24.pharmacy.ui.theme.EmeraldDark
-import com.quickmeds24.pharmacy.ui.theme.EmeraldOnContainer
 import com.quickmeds24.pharmacy.ui.theme.EmeraldPrimary
 import com.quickmeds24.pharmacy.ui.theme.PureWhite
 import com.quickmeds24.pharmacy.ui.theme.RedUrgent
@@ -343,7 +341,7 @@ fun DashboardScreen(
         // 5. Active In-Progress Summary
         item {
             val inProgressCount = orders.count {
-                it.status == OrderRequestStatus.ACCEPTED && it.orderStatus != com.quickmeds24.pharmacy.data.model.OrderStatus.COMPLETED
+                it.status == OrderRequestStatus.ACCEPTED && it.orderStatus != OrderStatus.COMPLETED
             }
 
             Card(

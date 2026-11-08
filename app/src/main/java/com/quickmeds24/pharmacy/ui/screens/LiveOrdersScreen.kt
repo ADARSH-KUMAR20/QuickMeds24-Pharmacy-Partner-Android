@@ -1,7 +1,6 @@
 package com.quickmeds24.pharmacy.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeliveryDining
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LocalPharmacy
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
@@ -44,8 +42,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,7 +54,6 @@ import com.quickmeds24.pharmacy.ui.theme.AmberWarningBg
 import com.quickmeds24.pharmacy.ui.theme.BlueInfo
 import com.quickmeds24.pharmacy.ui.theme.BlueInfoBg
 import com.quickmeds24.pharmacy.ui.theme.EmeraldBackground
-import com.quickmeds24.pharmacy.ui.theme.EmeraldContainer
 import com.quickmeds24.pharmacy.ui.theme.EmeraldDark
 import com.quickmeds24.pharmacy.ui.theme.EmeraldPrimary
 import com.quickmeds24.pharmacy.ui.theme.PureWhite
@@ -98,7 +93,7 @@ fun LiveOrdersScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OrderFilterTab.values().forEach { tab ->
+            OrderFilterTab.entries.forEach { tab ->
                 val isSelected = (selectedTab == tab)
                 FilterChip(
                     selected = isSelected,

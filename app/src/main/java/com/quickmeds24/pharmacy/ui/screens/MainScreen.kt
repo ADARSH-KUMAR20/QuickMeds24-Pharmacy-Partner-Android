@@ -2,26 +2,24 @@ package com.quickmeds24.pharmacy.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ListAlt
+import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.ListAlt
-import androidx.compose.material.icons.filled.LocalPharmacy
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.ListAlt
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,7 +53,6 @@ import com.quickmeds24.pharmacy.ui.theme.EmeraldDark
 import com.quickmeds24.pharmacy.ui.theme.EmeraldPrimary
 import com.quickmeds24.pharmacy.ui.theme.PureWhite
 import com.quickmeds24.pharmacy.ui.theme.RedUrgent
-import com.quickmeds24.pharmacy.ui.theme.Slate200
 import com.quickmeds24.pharmacy.ui.theme.Slate500
 import com.quickmeds24.pharmacy.ui.theme.Slate700
 import com.quickmeds24.pharmacy.ui.theme.Slate900
@@ -68,7 +65,7 @@ enum class NavigationTab(
     val unselectedIcon: ImageVector
 ) {
     DASHBOARD("Dashboard", Icons.Filled.Dashboard, Icons.Outlined.Dashboard),
-    ORDERS("Live Orders", Icons.Filled.ListAlt, Icons.Outlined.ListAlt),
+    ORDERS("Live Orders", Icons.AutoMirrored.Filled.ListAlt, Icons.AutoMirrored.Outlined.ListAlt),
     PROFILE("Profile & UPI", Icons.Filled.Person, Icons.Outlined.Person)
 }
 
@@ -175,7 +172,7 @@ fun MainScreen(
                 containerColor = PureWhite,
                 tonalElevation = 8.dp
             ) {
-                NavigationTab.values().forEach { tab ->
+                NavigationTab.entries.forEach { tab ->
                     val isSelected = currentTab == tab
                     NavigationBarItem(
                         selected = isSelected,

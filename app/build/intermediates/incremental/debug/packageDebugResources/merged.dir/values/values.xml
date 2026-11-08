@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="amber_warning">#F59E0B</color>
+    <color name="emerald_light">#ECFDF5</color>
+    <color name="emerald_primary">#059669</color>
+    <color name="emerald_secondary">#10B981</color>
+    <color name="red_urgent">#EF4444</color>
+    <color name="slate_100">#F1F5F9</color>
+    <color name="slate_500">#64748B</color>
+    <color name="slate_800">#1E293B</color>
+    <color name="slate_900">#0F172A</color>
+    <color name="white">#FFFFFF</color>
+    <string name="app_name">QuickMeds24 Partner</string>
+    <string name="tagline">Partner Pharmacy Operations</string>
+    <style name="Theme.QuickMeds24Pharmacy" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#059669</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

@@ -102,3 +102,4 @@ apps/pharmacy-android/
    - **Simulate Button**: Tap "Simulate" to test new incoming order alerts immediately!
    - **Live Orders**: Filter by Pending, Preparing, In Transit, and Completed.
    - **Profile & UPI**: Configure UPI settlement VPA and connect Marg ERP / eVitalRx.
+
