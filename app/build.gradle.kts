@@ -21,6 +21,38 @@ android {
         }
     }
 
+    flavorDimensions += "env"
+    productFlavors {
+        create("localStaging") {
+            dimension = "env"
+            applicationIdSuffix = ".localstaging"
+            versionNameSuffix = "-local"
+            resValue("string", "app_name", "QuickMeds24 Partner Local")
+            buildConfigField("String", "ENV_NAME", "\"localStaging\"")
+            buildConfigField("String", "API_BASE_URL", "\"http://10.26.207.236:4000/\"")
+            buildConfigField("String", "WS_BASE_URL", "\"ws://10.26.207.236:4000/\"")
+            manifestPlaceholders["usesCleartextTraffic"] = true
+        }
+        create("staging") {
+            dimension = "env"
+            applicationIdSuffix = ".staging"
+            versionNameSuffix = "-staging"
+            resValue("string", "app_name", "QuickMeds24 Partner Staging")
+            buildConfigField("String", "ENV_NAME", "\"staging\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://bind-helen-displayed-install.trycloudflare.com/\"")
+            buildConfigField("String", "WS_BASE_URL", "\"wss://bind-helen-displayed-install.trycloudflare.com/\"")
+            manifestPlaceholders["usesCleartextTraffic"] = false
+        }
+        create("prod") {
+            dimension = "env"
+            resValue("string", "app_name", "QuickMeds24 Partner")
+            buildConfigField("String", "ENV_NAME", "\"prod\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://api.quickmeds24.com/\"")
+            buildConfigField("String", "WS_BASE_URL", "\"wss://api.quickmeds24.com/\"")
+            manifestPlaceholders["usesCleartextTraffic"] = false
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -39,6 +71,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
