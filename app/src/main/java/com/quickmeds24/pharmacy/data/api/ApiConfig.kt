@@ -14,8 +14,8 @@ enum class AppEnvironment(
     ),
     STAGING(
         envName = "staging",
-        apiBaseUrl = "https://bind-helen-displayed-install.trycloudflare.com/",
-        wsBaseUrl = "wss://bind-helen-displayed-install.trycloudflare.com/"
+        apiBaseUrl = "https://baking-deserve-ordering-limitation.trycloudflare.com/",
+        wsBaseUrl = "wss://baking-deserve-ordering-limitation.trycloudflare.com/"
     ),
     PROD(
         envName = "prod",

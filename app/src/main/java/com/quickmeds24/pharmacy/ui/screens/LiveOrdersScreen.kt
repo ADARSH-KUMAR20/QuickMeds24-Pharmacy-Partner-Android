@@ -1,72 +1,32 @@
 package com.quickmeds24.pharmacy.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DeliveryDining
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.quickmeds24.pharmacy.data.model.Order
 import com.quickmeds24.pharmacy.data.model.OrderRequestStatus
 import com.quickmeds24.pharmacy.data.model.OrderStatus
-import com.quickmeds24.pharmacy.data.model.UrgencyLevel
-import com.quickmeds24.pharmacy.ui.theme.AmberWarning
-import com.quickmeds24.pharmacy.ui.theme.AmberWarningBg
-import com.quickmeds24.pharmacy.ui.theme.BlueInfo
-import com.quickmeds24.pharmacy.ui.theme.BlueInfoBg
-import com.quickmeds24.pharmacy.ui.theme.EmeraldBackground
-import com.quickmeds24.pharmacy.ui.theme.EmeraldDark
-import com.quickmeds24.pharmacy.ui.theme.EmeraldPrimary
-import com.quickmeds24.pharmacy.ui.theme.PureWhite
-import com.quickmeds24.pharmacy.ui.theme.RedUrgent
-import com.quickmeds24.pharmacy.ui.theme.RedUrgentBg
-import com.quickmeds24.pharmacy.ui.theme.Slate100
-import com.quickmeds24.pharmacy.ui.theme.Slate200
-import com.quickmeds24.pharmacy.ui.theme.Slate50
-import com.quickmeds24.pharmacy.ui.theme.Slate500
-import com.quickmeds24.pharmacy.ui.theme.Slate700
-import com.quickmeds24.pharmacy.ui.theme.Slate800
-import com.quickmeds24.pharmacy.ui.theme.Slate900
+import com.quickmeds24.pharmacy.ui.theme.*
 import com.quickmeds24.pharmacy.ui.viewmodel.OrderFilterTab
 import com.quickmeds24.pharmacy.ui.viewmodel.OrdersViewModel
 
@@ -75,7 +35,6 @@ fun LiveOrdersScreen(
     ordersViewModel: OrdersViewModel,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val selectedTab by ordersViewModel.selectedTab.collectAsState()
     val filteredOrders by ordersViewModel.filteredOrders.collectAsState()
     val pendingCount by ordersViewModel.pendingCount.collectAsState()
@@ -86,51 +45,63 @@ fun LiveOrdersScreen(
             .fillMaxSize()
             .background(Slate50)
     ) {
-        // Filter Tabs Row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(PureWhite)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OrderFilterTab.entries.forEach { tab ->
-                val isSelected = (selectedTab == tab)
-                FilterChip(
-                    selected = isSelected,
-                    onClick = { ordersViewModel.selectTab(tab) },
-                    label = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = tab.label)
-                            if (tab == OrderFilterTab.PENDING && pendingCount > 0) {
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (isSelected) PureWhite else RedUrgent
-                                ) {
-                                    Text(
-                                        text = "$pendingCount",
-                                        color = if (isSelected) RedUrgent else PureWhite,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
+        // Clean 2-tab segmented switcher: Live | Orders
+        Surface(color = PureWhite, shadowElevation = 0.dp) {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Slate100)
+                        .padding(4.dp)
+                ) {
+                    OrderFilterTab.entries.forEach { tab ->
+                        val isSelected = selectedTab == tab
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(if (isSelected) PureWhite else Color.Transparent)
+                                .clickable { ordersViewModel.selectTab(tab) }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Text(
+                                    text = tab.label,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (isSelected) Slate900 else Slate500
+                                )
+                                if (tab == OrderFilterTab.LIVE && pendingCount > 0) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(EmeraldPrimary)
+                                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "$pendingCount",
+                                            color = PureWhite,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
                         }
-                    },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = EmeraldPrimary,
-                        selectedLabelColor = PureWhite,
-                        containerColor = Slate100,
-                        labelColor = Slate700
-                    )
-                )
+                    }
+                }
+                HorizontalDivider(color = Slate200, thickness = 1.dp)
             }
         }
 
-        // Orders List
         if (filteredOrders.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -138,43 +109,45 @@ fun LiveOrdersScreen(
                     .padding(32.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Icon(
-                        imageVector = Icons.Default.Schedule,
+                        imageVector = if (selectedTab == OrderFilterTab.LIVE) Icons.Default.Schedule else Icons.Default.Inbox,
                         contentDescription = null,
-                        tint = Slate500,
-                        modifier = Modifier.size(48.dp)
+                        tint = Slate300,
+                        modifier = Modifier.size(44.dp)
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "No orders found under ${selectedTab.label}",
-                        style = MaterialTheme.typography.bodyLarge,
+                        text = if (selectedTab == OrderFilterTab.LIVE) "No live requests right now" else "No orders yet",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Slate700
+                    )
+                    Text(
+                        text = if (selectedTab == OrderFilterTab.LIVE) {
+                            "Pending orders appear here until accepted or declined."
+                        } else {
+                            "Accepted and completed orders move here automatically."
+                        },
+                        fontSize = 12.sp,
                         color = Slate500
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Button(
-                        onClick = { ordersViewModel.simulateCustomerOrder(context) },
-                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
-                    ) {
-                        Text("Simulate Customer Order")
-                    }
                 }
             }
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(filteredOrders, key = { it.id }) { order ->
-                    DetailedOrderCard(
+                    CleanOrderCard(
                         order = order,
                         clockMs = clockMs,
                         onAccept = { ordersViewModel.promptAcceptOrder(order) },
-                        onReject = { ordersViewModel.promptRejectOrder(order) },
-                        onAdvanceStatus = { nextStatus ->
-                            ordersViewModel.advanceStatus(order.id, nextStatus)
-                        }
+                        onReject = { ordersViewModel.promptRejectOrder(order) }
                     )
                 }
             }
@@ -183,340 +156,180 @@ fun LiveOrdersScreen(
 }
 
 @Composable
-fun DetailedOrderCard(
+private fun CleanOrderCard(
     order: Order,
     clockMs: Long,
     onAccept: () -> Unit,
-    onReject: () -> Unit,
-    onAdvanceStatus: (OrderStatus) -> Unit
+    onReject: () -> Unit
 ) {
+    val isPending = order.status == OrderRequestStatus.PENDING
     val remainingSec = order.getRemainingSeconds(clockMs)
-    val urgency = order.getUrgencyLevel(clockMs)
-
     val mins = remainingSec / 60
     val secs = remainingSec % 60
 
     val grossTotal = order.items.sumOf { it.quantityConfirmed * it.sellingPrice }
-    val commission10 = grossTotal * 0.10
     val netPayout90 = grossTotal * 0.90
+
+    val note = order.customerNote ?: ""
+    val (statusLabel, statusFg, statusBg) = when {
+        isPending -> Triple(String.format("%02d:%02d left", mins, secs), AmberWarning, AmberWarningBg)
+        order.status == OrderRequestStatus.REJECTED -> Triple("Declined", RedUrgent, RedUrgentBg)
+        order.orderStatus == OrderStatus.COMPLETED || note.contains("DELIVERED", ignoreCase = true) ->
+            Triple("Delivered", EmeraldDark, EmeraldBackground)
+        order.orderStatus == OrderStatus.OUT_FOR_DELIVERY || note.contains("PICKED UP", ignoreCase = true) || note.contains("OUT FOR DELIVERY", ignoreCase = true) ->
+            Triple("Handed to Rider", EmeraldDark, EmeraldBackground)
+        note.contains("RIDER ASSIGNED", ignoreCase = true) || note.contains("OUT FOR PICKUP", ignoreCase = true) || note.contains("REACHED PICKUP", ignoreCase = true) ->
+            Triple("Rider Coming", EmeraldDark, EmeraldBackground)
+        else -> Triple("Accepted • Finding Rider", EmeraldDark, EmeraldBackground)
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = PureWhite),
-        border = androidx.compose.foundation.BorderStroke(
-            if (order.status == OrderRequestStatus.PENDING && urgency == UrgencyLevel.URGENT) 2.dp else 1.dp,
-            if (order.status == OrderRequestStatus.PENDING && urgency == UrgencyLevel.URGENT) RedUrgent else Slate200
-        )
+        border = BorderStroke(
+            width = if (isPending) 1.5.dp else 1.dp,
+            color = if (isPending) EmeraldPrimary.copy(alpha = 0.45f) else Slate200
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            // Header: ID + Distance + Status / Countdown Badge
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "#${order.orderId}",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Slate900
+                    )
+                    Text(
+                        text = "${order.customerArea} • ${order.distanceKm} km",
+                        fontSize = 12.sp,
+                        color = Slate500
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = statusBg
+                ) {
+                    Text(
+                        text = statusLabel,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = statusFg,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            // Items list
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Slate50)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                order.items.forEach { item ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
                         Text(
-                            text = order.orderId,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Slate900
+                            text = "${item.medicineName} × ${item.quantityRequested}",
+                            fontSize = 13.sp,
+                            color = Slate800,
+                            modifier = Modifier.weight(1f)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "${order.distanceKm} km away",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Slate500
+                            text = "₹${"%.2f".format(item.quantityRequested * item.sellingPrice)}",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Slate700
                         )
                     }
+                }
+                HorizontalDivider(color = Slate200, modifier = Modifier.padding(vertical = 2.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Your payout (90%)", fontSize = 12.sp, color = Slate500)
                     Text(
-                        text = order.customerArea,
-                        style = MaterialTheme.typography.bodySmall,
+                        "₹${"%.2f".format(netPayout90)}",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = EmeraldPrimary
+                    )
+                }
+            }
+
+            // Rider info (shown on accepted / handed-over orders)
+            val note = order.customerNote
+            if (!note.isNullOrBlank() && note.startsWith("Shiprocket")) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(BlueInfoBg)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LocalShipping,
+                        contentDescription = null,
+                        tint = Slate600,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = note,
+                        fontSize = 11.sp,
                         color = Slate700,
                         fontWeight = FontWeight.Medium
                     )
                 }
-
-                // Badge
-                when (order.status) {
-                    OrderRequestStatus.PENDING -> {
-                        val badgeColor = when (urgency) {
-                            UrgencyLevel.URGENT -> RedUrgent
-                            UrgencyLevel.WARNING -> AmberWarning
-                            UrgencyLevel.NORMAL -> EmeraldPrimary
-                        }
-                        val badgeBg = when (urgency) {
-                            UrgencyLevel.URGENT -> RedUrgentBg
-                            UrgencyLevel.WARNING -> AmberWarningBg
-                            UrgencyLevel.NORMAL -> EmeraldBackground
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = badgeBg,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, badgeColor.copy(alpha = 0.5f))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Timer,
-                                    contentDescription = null,
-                                    tint = badgeColor,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = if (remainingSec > 0) "%02d:%02d".format(mins, secs) else "SLA EXPIRED",
-                                    color = badgeColor,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
-                                )
-                            }
-                        }
-                    }
-                    OrderRequestStatus.ACCEPTED -> {
-                        when (order.orderStatus) {
-                            OrderStatus.PREPARING -> {
-                                Surface(shape = RoundedCornerShape(8.dp), color = AmberWarningBg) {
-                                    Text(
-                                        text = "PREPARING",
-                                        color = AmberWarning,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                            OrderStatus.OUT_FOR_DELIVERY -> {
-                                Surface(shape = RoundedCornerShape(8.dp), color = BlueInfoBg) {
-                                    Text(
-                                        text = "RIDER DISPATCHED",
-                                        color = BlueInfo,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                            OrderStatus.COMPLETED -> {
-                                Surface(shape = RoundedCornerShape(8.dp), color = EmeraldBackground) {
-                                    Text(
-                                        text = "DELIVERED",
-                                        color = EmeraldDark,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                            else -> {}
-                        }
-                    }
-                    OrderRequestStatus.REJECTED -> {
-                        Surface(shape = RoundedCornerShape(8.dp), color = RedUrgentBg) {
-                            Text(
-                                text = "DECLINED",
-                                color = RedUrgent,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                    OrderRequestStatus.EXPIRED -> {
-                        Surface(shape = RoundedCornerShape(8.dp), color = Slate200) {
-                            Text(
-                                text = "EXPIRED",
-                                color = Slate500,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
             }
 
-            // Customer Note if any
-            if (!order.customerNote.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = Slate100,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(imageVector = Icons.Default.Info, contentDescription = null, tint = Slate500, modifier = Modifier.size(14.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "\"${order.customerNote}\"",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Slate700,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-            Divider(color = Slate200)
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Items breakdown
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                order.items.forEach { item ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${item.quantityConfirmed}x ${item.medicineName}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Slate900
-                            )
-                            Text(
-                                text = item.composition,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Slate500,
-                                fontSize = 11.sp
-                            )
-                        }
-                        Text(
-                            text = "₹${"%.2f".format(item.subtotal)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = Slate800
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Financial Breakdown Card (10% commission, 90% direct UPI settlement)
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = EmeraldBackground,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            // Actions for pending live orders only
+            if (isPending) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column {
-                        Text(
-                            text = "Partner Net Payout (90%)",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = EmeraldDark
-                        )
-                        Text(
-                            text = "Gross ₹${"%.0f".format(grossTotal)} • 10% QM Fee (-₹${"%.0f".format(commission10)})",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Slate500
-                        )
-                    }
-
-                    Text(
-                        text = "₹${"%.2f".format(netPayout90)}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = EmeraldDark
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Action Buttons
-            when (order.status) {
-                OrderRequestStatus.PENDING -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    OutlinedButton(
+                        onClick = onReject,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Slate200),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
                     ) {
-                        OutlinedButton(
-                            onClick = onReject,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text(text = "Decline", color = RedUrgent, fontWeight = FontWeight.SemiBold)
-                        }
-                        Button(
-                            onClick = onAccept,
-                            modifier = Modifier.weight(1.5f),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
-                        ) {
-                            Text(text = "Review & Accept", fontWeight = FontWeight.Bold)
-                        }
+                        Text("Decline", color = RedUrgent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    }
+                    Button(
+                        onClick = onAccept,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                        modifier = Modifier
+                            .weight(1.4f)
+                            .height(44.dp)
+                    ) {
+                        Text("Accept Order", color = PureWhite, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     }
                 }
-                OrderRequestStatus.ACCEPTED -> {
-                    when (order.orderStatus) {
-                        OrderStatus.PREPARING -> {
-                            Button(
-                                onClick = { onAdvanceStatus(OrderStatus.OUT_FOR_DELIVERY) },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary)
-                            ) {
-                                Icon(imageVector = Icons.Default.DeliveryDining, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(text = "Mark Ready for Rider Pickup", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        OrderStatus.OUT_FOR_DELIVERY -> {
-                            Button(
-                                onClick = { onAdvanceStatus(OrderStatus.COMPLETED) },
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Slate900)
-                            ) {
-                                Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(text = "Confirm Delivery Completed", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        OrderStatus.COMPLETED -> {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Slate100,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(10.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = EmeraldPrimary, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "Fulfilled & UPI settlement queued",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = EmeraldDark,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-                        }
-                        else -> {}
-                    }
-                }
-                else -> {}
             }
         }
     }

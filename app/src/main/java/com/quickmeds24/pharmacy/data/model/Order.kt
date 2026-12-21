@@ -48,7 +48,8 @@ data class Order(
     var status: OrderRequestStatus,
     var orderStatus: OrderStatus,
     val customerNote: String? = null,
-    val items: List<OrderItem>
+    val items: List<OrderItem>,
+    val waveNumber: Int = 1
 ) {
     fun getRemainingSeconds(nowEpochMs: Long = System.currentTimeMillis()): Long {
         val diffMs = expiresAtEpochMs - nowEpochMs

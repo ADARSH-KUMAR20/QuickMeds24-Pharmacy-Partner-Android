@@ -54,13 +54,19 @@ class PharmacyForegroundService : Service() {
         orderListenerJob?.cancel()
         orderListenerJob = serviceScope.launch {
             while (isActive) {
-                // Check / simulate orders every 35 seconds
-                delay(35_000)
-
-                val result = repository.simulateIncomingCustomerOrder()
-                result.onSuccess { newOrder ->
-                    wakeUpScreenAndLaunchOrderAlert(newOrder.orderId)
+                try {
+                    if (com.quickmeds24.pharmacy.data.api.PartnerTokenManager.hasSession()) {
+                        repository.refreshAll()
+                        val newestPending = repository.orders.value.firstOrNull {
+                            it.status == com.quickmeds24.pharmacy.data.model.OrderRequestStatus.PENDING
+                        }
+                        if (newestPending != null && OrderAlertManager.shouldAlert(newestPending.id, newestPending.waveNumber)) {
+                            wakeUpScreenAndLaunchOrderAlert(newestPending.id)
+                        }
+                    }
+                } catch (_: Exception) {
                 }
+                delay(4_000L)
             }
         }
     }
@@ -77,14 +83,16 @@ class PharmacyForegroundService : Service() {
         )
         wakeLock?.acquire(30_000)
 
-        // 2. Play alarm siren and vibrate
-        OrderAlertManager.startAlertSoundAndVibration(this)
-
-        // 3. Post system heads-up notification
+        // 2. Stop previous alert & post replacement system heads-up notification
         val order = repository.orders.value.find { it.id == orderId || it.orderId == orderId }
         if (order != null) {
             OrderAlertManager.showOrderNotification(this, order)
+        } else {
+            OrderAlertManager.stopAlertSoundAndVibration(this)
         }
+
+        // 3. Play looping Rapido/Uber-style chime and vibrate
+        OrderAlertManager.startAlertSoundAndVibration(this)
 
         // 4. If overlay permission is enabled or on screen, launch directly over other apps
         val alertIntent = IncomingOrderAlertActivity.createIntent(this, orderId).apply {

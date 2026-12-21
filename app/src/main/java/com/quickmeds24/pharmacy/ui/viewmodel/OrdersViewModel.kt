@@ -24,11 +24,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 enum class OrderFilterTab(val label: String) {
-    PENDING("Pending SLA"),
-    ALL("All Orders"),
-    PREPARING("Preparing"),
-    TRANSIT("Out for Delivery"),
-    COMPLETED("Completed")
+    LIVE("Live"),
+    ORDERS("Orders")
 }
 
 class OrdersViewModel(
@@ -39,7 +36,7 @@ class OrdersViewModel(
     val kpiSummary: StateFlow<KpiSummary?> = repository.kpiSummary
     val isLoading: StateFlow<Boolean> = repository.isLoading
 
-    private val _selectedTab = MutableStateFlow(OrderFilterTab.PENDING)
+    private val _selectedTab = MutableStateFlow(OrderFilterTab.LIVE)
     val selectedTab: StateFlow<OrderFilterTab> = _selectedTab.asStateFlow()
 
     // 1-second dynamic clock for real-time SLA countdowns & urgency badges
@@ -58,10 +55,12 @@ class OrdersViewModel(
     private val _killedAppTestStatus = MutableStateFlow<String?>(null)
     val killedAppTestStatus: StateFlow<String?> = _killedAppTestStatus.asStateFlow()
 
-    // Auto-order timer simulator
+    // Auto-order timer simulator & live backend polling
     private val _isAutoTimerRunning = MutableStateFlow(false)
     val isAutoTimerRunning: StateFlow<Boolean> = _isAutoTimerRunning.asStateFlow()
     private var autoTimerJob: Job? = null
+    private var livePollJob: Job? = null
+    private val alertedOrderIds = mutableSetOf<String>()
 
     private val _orderToConfirm = MutableStateFlow<Order?>(null)
     val orderToConfirm: StateFlow<Order?> = _orderToConfirm.asStateFlow()
@@ -71,11 +70,8 @@ class OrdersViewModel(
 
     val filteredOrders: StateFlow<List<Order>> = combine(orders, selectedTab) { list, tab ->
         when (tab) {
-            OrderFilterTab.PENDING -> list.filter { it.status == OrderRequestStatus.PENDING }
-            OrderFilterTab.ALL -> list
-            OrderFilterTab.PREPARING -> list.filter { it.orderStatus == OrderStatus.PREPARING }
-            OrderFilterTab.TRANSIT -> list.filter { it.orderStatus == OrderStatus.OUT_FOR_DELIVERY }
-            OrderFilterTab.COMPLETED -> list.filter { it.orderStatus == OrderStatus.COMPLETED }
+            OrderFilterTab.LIVE -> list.filter { it.status == OrderRequestStatus.PENDING }
+            OrderFilterTab.ORDERS -> list.filter { it.status != OrderRequestStatus.PENDING }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -117,29 +113,71 @@ class OrdersViewModel(
         _orderToReject.value = null
     }
 
-    fun dismissUberAlert() {
-        _incomingUberAlert.value = null
-    }
-
-    fun acceptFromUberAlert(order: Order) {
-        _incomingUberAlert.value = null
-        _orderToConfirm.value = order
-    }
-
-    fun declineFromUberAlert(order: Order) {
-        _incomingUberAlert.value = null
-        _orderToReject.value = order
-    }
-
-    fun confirmAccept(orderId: String, items: List<OrderItem>) {
-        viewModelScope.launch {
-            repository.acceptOrder(orderId, items)
-            _orderToConfirm.value = null
+    /**
+     * Polls PostgreSQL every 3s for real incoming customer orders.
+     * Whenever a new PENDING order arrives, triggers the ORIGINAL:
+     * 1. UberIncomingOrderOverlay full-screen alert inside the app
+     * 2. OrderAlertManager.showOrderNotification (notification + lockscreen wakeup + siren/vibration)
+     */
+    fun startLiveOrderPolling(context: Context) {
+        if (livePollJob?.isActive == true) return
+        livePollJob = viewModelScope.launch {
+            while (isActive) {
+                repository.refreshAll()
+                val newestPending = repository.orders.value.firstOrNull {
+                    it.status == OrderRequestStatus.PENDING
+                }
+                if (newestPending != null && OrderAlertManager.shouldAlert(newestPending.id, newestPending.waveNumber)) {
+                    // Always stop & replace the previous alert before firing the new one (never stack!)
+                    OrderAlertManager.stopAlertSoundAndVibration(context)
+                    OrderAlertManager.cancelOrderNotification(context, newestPending.id)
+                    _incomingUberAlert.value = null
+                    _incomingUberAlert.value = newestPending
+                    _selectedTab.value = OrderFilterTab.LIVE
+                    OrderAlertManager.showOrderNotification(context, newestPending)
+                    OrderAlertManager.startAlertSoundAndVibration(context)
+                }
+                delay(3000L)
+            }
         }
     }
 
-    fun confirmReject(orderId: String, reason: String) {
+    fun dismissUberAlert(context: Context? = null) {
+        _incomingUberAlert.value = null
+        context?.let { OrderAlertManager.stopAlertSoundAndVibration(it) }
+    }
+
+    fun acceptFromUberAlert(order: Order, context: Context? = null) {
+        _incomingUberAlert.value = null
+        context?.let { OrderAlertManager.stopAlertSoundAndVibration(it) }
+        _orderToConfirm.value = order
+    }
+
+    fun declineFromUberAlert(order: Order, context: Context? = null) {
+        _incomingUberAlert.value = null
+        context?.let { OrderAlertManager.stopAlertSoundAndVibration(it) }
+        _orderToReject.value = order
+    }
+
+    fun confirmAccept(orderId: String, items: List<OrderItem>, context: Context? = null) {
         viewModelScope.launch {
+            context?.let {
+                OrderAlertManager.stopAlertSoundAndVibration(it)
+                OrderAlertManager.cancelOrderNotification(it, orderId)
+            }
+            repository.acceptOrder(orderId, items)
+            _orderToConfirm.value = null
+            // Once accepted & handed to Shiprocket rider, shift user straight to "Orders" tab
+            _selectedTab.value = OrderFilterTab.ORDERS
+        }
+    }
+
+    fun confirmReject(orderId: String, reason: String, context: Context? = null) {
+        viewModelScope.launch {
+            context?.let {
+                OrderAlertManager.stopAlertSoundAndVibration(it)
+                OrderAlertManager.cancelOrderNotification(it, orderId)
+            }
             repository.rejectOrder(orderId, reason)
             _orderToReject.value = null
         }
@@ -160,7 +198,7 @@ class OrdersViewModel(
             val result = repository.simulateIncomingCustomerOrder()
             result.onSuccess { newOrder ->
                 _incomingUberAlert.value = newOrder
-                _selectedTab.value = OrderFilterTab.PENDING
+                _selectedTab.value = OrderFilterTab.LIVE
 
                 context?.let {
                     OrderAlertManager.showOrderNotification(it, newOrder)

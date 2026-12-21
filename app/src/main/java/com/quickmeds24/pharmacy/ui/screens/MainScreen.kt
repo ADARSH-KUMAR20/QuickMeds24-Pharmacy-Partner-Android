@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ListAlt
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Person
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.quickmeds24.pharmacy.data.api.PartnerTokenManager
 import com.quickmeds24.pharmacy.ui.components.UberIncomingOrderOverlay
 import com.quickmeds24.pharmacy.ui.theme.EmeraldBackground
 import com.quickmeds24.pharmacy.ui.theme.EmeraldDark
@@ -73,8 +75,8 @@ enum class NavigationTab(
     val unselectedIcon: ImageVector
 ) {
     DASHBOARD("Dashboard", Icons.Filled.Dashboard, Icons.Outlined.Dashboard),
-    ORDERS("Live Orders", Icons.AutoMirrored.Filled.ListAlt, Icons.AutoMirrored.Outlined.ListAlt),
-    PROFILE("Profile & UPI", Icons.Filled.Person, Icons.Outlined.Person)
+    ORDERS("Orders", Icons.AutoMirrored.Filled.ListAlt, Icons.AutoMirrored.Outlined.ListAlt),
+    PROFILE("Profile", Icons.Filled.Person, Icons.Outlined.Person)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -82,7 +84,8 @@ enum class NavigationTab(
 fun MainScreen(
     ordersViewModel: OrdersViewModel = viewModel(),
     profileViewModel: ProfileViewModel = viewModel(),
-    initialTab: NavigationTab = NavigationTab.DASHBOARD
+    initialTab: NavigationTab = NavigationTab.DASHBOARD,
+    onLogout: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var currentTab by remember(initialTab) { mutableStateOf(initialTab) }
@@ -105,9 +108,14 @@ fun MainScreen(
         }
     }
 
-    // Initialize notification channels
+    // Initialize notification channels, start background counter service & live polling
     LaunchedEffect(Unit) {
         OrderAlertManager.initChannel(context)
+        try {
+            com.quickmeds24.pharmacy.service.PharmacyForegroundService.start(context)
+        } catch (_: Exception) {
+        }
+        ordersViewModel.startLiveOrderPolling(context)
     }
 
     Scaffold(
@@ -189,6 +197,19 @@ fun MainScreen(
                     }) {
                         Icon(imageVector = Icons.Default.Refresh, contentDescription = "Refresh", tint = Slate700)
                     }
+
+                    IconButton(onClick = {
+                        OrderAlertManager.stopAlertSoundAndVibration(context)
+                        OrderAlertManager.clearAlertedCache()
+                        try {
+                            com.quickmeds24.pharmacy.service.PharmacyForegroundService.stop(context)
+                        } catch (_: Exception) {
+                        }
+                        PartnerTokenManager.clear()
+                        onLogout()
+                    }) {
+                        Icon(imageVector = Icons.AutoMirrored.Filled.Logout, contentDescription = "Sign Out", tint = RedUrgent)
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = PureWhite
@@ -265,10 +286,10 @@ fun MainScreen(
             order = order,
             clockMs = clockMs,
             onAccept = {
-                ordersViewModel.acceptFromUberAlert(order)
+                ordersViewModel.acceptFromUberAlert(order, context)
             },
             onDecline = {
-                ordersViewModel.declineFromUberAlert(order)
+                ordersViewModel.declineFromUberAlert(order, context)
             }
         )
     }
@@ -278,7 +299,7 @@ fun MainScreen(
         OrderConfirmationDialog(
             order = order,
             onConfirm = { items ->
-                ordersViewModel.confirmAccept(order.id, items)
+                ordersViewModel.confirmAccept(order.id, items, context)
             },
             onDismiss = {
                 ordersViewModel.dismissAcceptDialog()
@@ -291,7 +312,7 @@ fun MainScreen(
         RejectOrderDialog(
             order = order,
             onConfirmReject = { reason ->
-                ordersViewModel.confirmReject(order.id, reason)
+                ordersViewModel.confirmReject(order.id, reason, context)
             },
             onDismiss = {
                 ordersViewModel.dismissRejectDialog()

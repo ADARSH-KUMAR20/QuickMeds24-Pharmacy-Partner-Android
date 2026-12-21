@@ -1,7 +1,7 @@
 package com.quickmeds24.pharmacy.data.repository
 
-import com.quickmeds24.pharmacy.data.api.MockPharmacyApiServiceImpl
 import com.quickmeds24.pharmacy.data.api.PharmacyApiService
+import com.quickmeds24.pharmacy.data.api.RealPharmacyApiServiceImpl
 import com.quickmeds24.pharmacy.data.model.KpiSummary
 import com.quickmeds24.pharmacy.data.model.Order
 import com.quickmeds24.pharmacy.data.model.OrderItem
@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * Single source of truth repository managing state flows for the QuickMeds24 Pharmacy App.
  */
 class PharmacyRepository(
-    private val apiService: PharmacyApiService = MockPharmacyApiServiceImpl()
+    private val apiService: PharmacyApiService = RealPharmacyApiServiceImpl()
 ) {
     private val _orders = MutableStateFlow<List<Order>>(emptyList())
     val orders: StateFlow<List<Order>> = _orders.asStateFlow()

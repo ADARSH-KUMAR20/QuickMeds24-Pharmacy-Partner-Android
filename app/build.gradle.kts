@@ -39,8 +39,8 @@ android {
             versionNameSuffix = "-staging"
             resValue("string", "app_name", "QuickMeds24 Partner Staging")
             buildConfigField("String", "ENV_NAME", "\"staging\"")
-            buildConfigField("String", "API_BASE_URL", "\"https://bind-helen-displayed-install.trycloudflare.com/\"")
-            buildConfigField("String", "WS_BASE_URL", "\"wss://bind-helen-displayed-install.trycloudflare.com/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://baking-deserve-ordering-limitation.trycloudflare.com/\"")
+            buildConfigField("String", "WS_BASE_URL", "\"wss://baking-deserve-ordering-limitation.trycloudflare.com/\"")
             manifestPlaceholders["usesCleartextTraffic"] = false
         }
         create("prod") {
@@ -88,6 +88,13 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.coroutines.android)
+
+    // Networking for live PostgreSQL backend + JWT session refresh
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("com.google.code.gson:gson:2.11.0")
 
     debugImplementation(libs.androidx.ui.tooling)
 }
