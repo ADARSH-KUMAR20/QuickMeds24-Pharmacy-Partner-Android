@@ -6,6 +6,7 @@ import com.quickmeds24.pharmacy.BuildConfig
 import okhttp3.Authenticator
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -16,8 +17,10 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.Path
 import java.util.concurrent.TimeUnit
 
@@ -35,6 +38,10 @@ data class PartnerRegisterRequest(
     @SerializedName("password") val password: String,
     @SerializedName("drugLicenceNumber") val drugLicenceNumber: String,
     @SerializedName("address") val address: String,
+    @SerializedName("city") val city: String = "Greater Noida",
+    @SerializedName("state") val state: String = "Uttar Pradesh",
+    @SerializedName("pincode") val pincode: String = "201310",
+    @SerializedName("upiVpa") val upiVpa: String? = null,
     @SerializedName("latitude") val latitude: Double = 28.4731,
     @SerializedName("longitude") val longitude: Double = 77.5100
 )
@@ -73,7 +80,9 @@ data class PartnerRiderDto(
     @SerializedName("vehicleNumber") val vehicleNumber: String?,
     @SerializedName("courierName") val courierName: String?,
     @SerializedName("pickupOtp") val pickupOtp: String?,
-    @SerializedName("awbCode") val awbCode: String?
+    @SerializedName("awbCode") val awbCode: String?,
+    @SerializedName("lat") val lat: Double? = null,
+    @SerializedName("lng") val lng: Double? = null
 )
 
 data class PartnerOrderDto(
@@ -120,6 +129,27 @@ data class RefreshRequest(
     @SerializedName("devicePlatform") val devicePlatform: String = "ANDROID_PHARMA"
 )
 
+data class RegisterDeviceTokenRequest(
+    @SerializedName("fcmToken") val fcmToken: String,
+    @SerializedName("deviceId") val deviceId: String? = null
+)
+
+data class LicenceUploadResponse(
+    @SerializedName("ok") val ok: Boolean,
+    @SerializedName("fileName") val fileName: String,
+    @SerializedName("url") val url: String
+)
+
+data class StockUploadResponse(
+    @SerializedName("ok") val ok: Boolean,
+    @SerializedName("fileName") val fileName: String,
+    @SerializedName("totalRows") val totalRows: Int,
+    @SerializedName("importedCount") val importedCount: Int,
+    @SerializedName("matchedWithPhotos") val matchedWithPhotos: Int,
+    @SerializedName("skippedRows") val skippedRows: Int,
+    @SerializedName("sampleItems") val sampleItems: List<String> = emptyList()
+)
+
 interface PartnerBackendApi {
     @POST("api/v1/partner/auth/login")
     suspend fun login(@Body request: PartnerLoginRequest): PartnerAuthResponse
@@ -141,6 +171,20 @@ interface PartnerBackendApi {
         @Path("id") requestId: String,
         @Body body: PartnerRejectRequest
     ): PartnerRejectResponse
+
+    @POST("api/v1/partner/device-token")
+    suspend fun registerDeviceToken(@Body body: RegisterDeviceTokenRequest): Map<String, Any>
+
+    @POST("api/v1/partner/test-push")
+    suspend fun sendTestPush(): Map<String, Any>
+
+    @Multipart
+    @POST("api/v1/partner/licence-upload")
+    suspend fun uploadLicence(@Part file: MultipartBody.Part): LicenceUploadResponse
+
+    @Multipart
+    @POST("api/v1/partner/inventory/upload")
+    suspend fun uploadStockSheet(@Part file: MultipartBody.Part): StockUploadResponse
 }
 
 object PartnerApiClient {

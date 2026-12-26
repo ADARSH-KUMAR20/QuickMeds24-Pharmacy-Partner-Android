@@ -6,6 +6,7 @@ import com.quickmeds24.pharmacy.data.model.OrderItem
 import com.quickmeds24.pharmacy.data.model.OrderRequestStatus
 import com.quickmeds24.pharmacy.data.model.OrderStatus
 import com.quickmeds24.pharmacy.data.model.PharmacyProfile
+import com.quickmeds24.pharmacy.data.model.RiderPickupInfo
 import com.quickmeds24.pharmacy.data.model.SoftwareVendor
 import java.util.Locale
 
@@ -42,15 +43,49 @@ class RealPharmacyApiServiceImpl : PharmacyApiService {
         }
     }
 
-    private fun PartnerOrderDto.toDomain(): Order {
+    private fun PartnerOrderDto.toDomain(pharmacy: PartnerPharmacyDto): Order {
         val now = System.currentTimeMillis()
         val reqStatus = mapRequestStatus(requestStatus)
         val ordStatus = mapOrderStatus(orderStatus, requestStatus)
         val expiresMs = now + (remainingSeconds.coerceAtLeast(0) * 1000L)
         val riderNote = rider?.let { r ->
-            val otpPart = r.pickupOtp?.let { " • Pickup OTP: $it" } ?: ""
+            val otpPart = r.pickupOtp?.takeIf { it.isNotBlank() }?.let { " • Pickup OTP: $it" } ?: ""
             "Shiprocket: ${r.statusName} • ${r.name ?: "Assigning…"} (${r.vehicleNumber ?: r.courierName ?: "Quick 2W"})$otpPart"
         }
+
+        val postPickupStatuses = setOf(
+            "PICKED UP",
+            "OUT FOR DELIVERY",
+            "RIDER REACHED DROP",
+            "RIDER REACHED AT DROP",
+            "DELIVERED",
+            "CANCELED",
+            "CANCELLED"
+        )
+        val riderStatusUpper = rider?.statusName?.uppercase(Locale.US) ?: ""
+        val isPrePickup = reqStatus == OrderRequestStatus.ACCEPTED &&
+            ordStatus != OrderStatus.OUT_FOR_DELIVERY &&
+            ordStatus != OrderStatus.COMPLETED &&
+            ordStatus != OrderStatus.REJECTED &&
+            riderStatusUpper !in postPickupStatuses
+
+        val pickupInfo = if (reqStatus == OrderRequestStatus.ACCEPTED) {
+            RiderPickupInfo(
+                statusName = rider?.statusName ?: "SEARCHING FOR RIDER",
+                stage = rider?.stage,
+                name = rider?.name,
+                phone = rider?.phone,
+                vehicleNumber = rider?.vehicleNumber,
+                courierName = rider?.courierName,
+                awbCode = rider?.awbCode,
+                riderLat = rider?.lat,
+                riderLng = rider?.lng,
+                shopLat = pharmacy.latitude,
+                shopLng = pharmacy.longitude,
+                shopName = pharmacy.name,
+                isPrePickup = isPrePickup
+            )
+        } else null
 
         return Order(
             id = requestId,
@@ -77,7 +112,8 @@ class RealPharmacyApiServiceImpl : PharmacyApiService {
                     isAvailable = true
                 )
             },
-            waveNumber = waveNumber
+            waveNumber = waveNumber,
+            riderInfo = pickupInfo
         )
     }
 
@@ -100,7 +136,7 @@ class RealPharmacyApiServiceImpl : PharmacyApiService {
     override suspend fun getOrders(): Result<List<Order>> = runCatching {
         val res = PartnerApiClient.api.getOrders()
         lastProfile = res.pharmacy.toProfile()
-        val mapped = res.orders.map { it.toDomain() }
+        val mapped = res.orders.map { it.toDomain(res.pharmacy) }
         lastOrders = mapped
         mapped
     }

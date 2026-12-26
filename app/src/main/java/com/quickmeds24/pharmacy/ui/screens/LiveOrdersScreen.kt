@@ -11,11 +11,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.quickmeds24.pharmacy.data.model.Order
 import com.quickmeds24.pharmacy.data.model.OrderRequestStatus
 import com.quickmeds24.pharmacy.data.model.OrderStatus
+import com.quickmeds24.pharmacy.ui.components.PartnerPickupMapDialog
 import com.quickmeds24.pharmacy.ui.theme.*
 import com.quickmeds24.pharmacy.ui.viewmodel.OrderFilterTab
 import com.quickmeds24.pharmacy.ui.viewmodel.OrdersViewModel
@@ -39,6 +44,18 @@ fun LiveOrdersScreen(
     val filteredOrders by ordersViewModel.filteredOrders.collectAsState()
     val pendingCount by ordersViewModel.pendingCount.collectAsState()
     val clockMs by ordersViewModel.currentClockMs.collectAsState()
+    var trackedOrderId by remember { mutableStateOf<String?>(null) }
+
+    val activeTrackedOrder = trackedOrderId?.let { id ->
+        filteredOrders.firstOrNull { it.id == id }
+    }
+    if (activeTrackedOrder != null && activeTrackedOrder.riderInfo?.isPrePickup == true) {
+        PartnerPickupMapDialog(
+            order = activeTrackedOrder,
+            onRefreshOrder = { ordersViewModel.refresh() },
+            onDismiss = { trackedOrderId = null }
+        )
+    }
 
     Column(
         modifier = modifier
@@ -147,7 +164,8 @@ fun LiveOrdersScreen(
                         order = order,
                         clockMs = clockMs,
                         onAccept = { ordersViewModel.promptAcceptOrder(order) },
-                        onReject = { ordersViewModel.promptRejectOrder(order) }
+                        onReject = { ordersViewModel.promptRejectOrder(order) },
+                        onTrackRider = { trackedOrderId = order.id }
                     )
                 }
             }
@@ -160,7 +178,8 @@ private fun CleanOrderCard(
     order: Order,
     clockMs: Long,
     onAccept: () -> Unit,
-    onReject: () -> Unit
+    onReject: () -> Unit,
+    onTrackRider: () -> Unit
 ) {
     val isPending = order.status == OrderRequestStatus.PENDING
     val remainingSec = order.getRemainingSeconds(clockMs)
@@ -299,6 +318,32 @@ private fun CleanOrderCard(
                         fontSize = 11.sp,
                         color = Slate700,
                         fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
+            // Track Rider to Shop button — ONLY shown for accepted orders BEFORE pickup!
+            if (order.riderInfo?.isPrePickup == true) {
+                OutlinedButton(
+                    onClick = onTrackRider,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, EmeraldPrimary.copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MyLocation,
+                        contentDescription = null,
+                        tint = EmeraldPrimary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Track Rider Coming to Shop",
+                        color = EmeraldPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
                     )
                 }
             }

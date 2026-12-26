@@ -1,5 +1,8 @@
 package com.quickmeds24.pharmacy.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,15 +21,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.IntegrationInstructions
 import androidx.compose.material.icons.filled.Payment
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,15 +49,22 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.quickmeds24.pharmacy.data.api.PartnerApiClient
 import com.quickmeds24.pharmacy.data.model.SoftwareVendor
+import com.quickmeds24.pharmacy.util.PartnerFileUploader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.quickmeds24.pharmacy.ui.theme.EmeraldBackground
 import com.quickmeds24.pharmacy.ui.theme.EmeraldContainer
 import com.quickmeds24.pharmacy.ui.theme.EmeraldDark
@@ -71,10 +84,63 @@ fun ProfileScreen(
     modifier: Modifier = Modifier
 ) {
     val profile by profileViewModel.profile.collectAsState()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var showEditUpiDialog by remember { mutableStateOf(false) }
     var inputUpiId by remember(profile) { mutableStateOf(profile?.upiId ?: "") }
     var inputHolderName by remember(profile) { mutableStateOf(profile?.upiHolderName ?: "") }
+
+    var isUploadingStock by remember { mutableStateOf(false) }
+    var stockUploadStatus by remember { mutableStateOf<String?>(null) }
+    var isUploadingLicence by remember { mutableStateOf(false) }
+    var licenceUploadStatus by remember { mutableStateOf<String?>(null) }
+
+    val stockSheetPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                isUploadingStock = true
+                stockUploadStatus = null
+                try {
+                    val res = withContext(Dispatchers.IO) {
+                        val part = PartnerFileUploader.uriToMultipartPart(context, uri)
+                            ?: throw IllegalStateException("Unable to read selected file.")
+                        PartnerApiClient.api.uploadStockSheet(part)
+                    }
+                    stockUploadStatus = "Uploaded ${res.importedCount}/${res.totalRows} medicines (${res.matchedWithPhotos} matched with HD photos!)"
+                } catch (e: Exception) {
+                    stockUploadStatus = "Upload failed: ${e.message ?: "check .csv / .xlsx format"}"
+                } finally {
+                    isUploadingStock = false
+                }
+            }
+        }
+    }
+
+    val licenceDocPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                isUploadingLicence = true
+                licenceUploadStatus = null
+                try {
+                    val res = withContext(Dispatchers.IO) {
+                        val part = PartnerFileUploader.uriToMultipartPart(context, uri)
+                            ?: throw IllegalStateException("Unable to read selected file.")
+                        PartnerApiClient.api.uploadLicence(part)
+                    }
+                    licenceUploadStatus = "Uploaded: ${res.fileName}"
+                } catch (e: Exception) {
+                    licenceUploadStatus = "Upload failed: ${e.message ?: "try JPG/PNG/PDF"}"
+                } finally {
+                    isUploadingLicence = false
+                }
+            }
+        }
+    }
 
     LazyColumn(
         modifier = modifier
@@ -136,6 +202,94 @@ fun ProfileScreen(
                             checkedTrackColor = EmeraldPrimary
                         )
                     )
+                }
+            }
+        }
+
+        // 1b. Upload Stock Sheet (CSV / Excel) & Drug Licence Certificate
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = PureWhite),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Slate200)
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Inventory & Documents",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Slate900
+                    )
+                    Text(
+                        text = "Upload your Excel/CSV medicine sheet — items auto-match against 116k+ Indian brands with HD photos & compositions.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Slate500,
+                        fontSize = 11.sp
+                    )
+
+                    Button(
+                        enabled = !isUploadingStock,
+                        onClick = {
+                            stockSheetPicker.launch(
+                                arrayOf(
+                                    "text/csv",
+                                    "text/comma-separated-values",
+                                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                    "application/vnd.ms-excel",
+                                    "*/*"
+                                )
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = EmeraldPrimary),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (isUploadingStock) {
+                            CircularProgressIndicator(color = PureWhite, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Importing stock sheet…")
+                        } else {
+                            Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Upload Stock Sheet (.xlsx / .csv)", fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    stockUploadStatus?.let { msg ->
+                        Text(
+                            text = msg,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (msg.startsWith("Uploaded")) EmeraldDark else androidx.compose.ui.graphics.Color(0xFFB91C1C)
+                        )
+                    }
+
+                    OutlinedButton(
+                        enabled = !isUploadingLicence,
+                        onClick = { licenceDocPicker.launch(arrayOf("image/*", "application/pdf")) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (isUploadingLicence) {
+                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Uploading certificate…")
+                        } else {
+                            Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp), tint = EmeraldPrimary)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Upload / Update Drug Licence (20B/21B)", color = EmeraldDark)
+                        }
+                    }
+
+                    licenceUploadStatus?.let { msg ->
+                        Text(
+                            text = msg,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (msg.startsWith("Uploaded")) EmeraldDark else androidx.compose.ui.graphics.Color(0xFFB91C1C)
+                        )
+                    }
                 }
             }
         }

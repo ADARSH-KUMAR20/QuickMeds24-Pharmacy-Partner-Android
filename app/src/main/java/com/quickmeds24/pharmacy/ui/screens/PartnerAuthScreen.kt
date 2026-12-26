@@ -1,5 +1,9 @@
 package com.quickmeds24.pharmacy.ui.screens
 
+import android.Manifest
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,12 +12,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -24,43 +35,111 @@ import com.quickmeds24.pharmacy.data.api.PartnerApiClient
 import com.quickmeds24.pharmacy.data.api.PartnerLoginRequest
 import com.quickmeds24.pharmacy.data.api.PartnerRegisterRequest
 import com.quickmeds24.pharmacy.data.api.PartnerTokenManager
+import com.quickmeds24.pharmacy.util.PartnerFileUploader
+import com.quickmeds24.pharmacy.util.PartnerLocationHelper
+import com.quickmeds24.pharmacy.util.PickedLocation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 @Composable
 fun PartnerAuthScreen(
     onAuthenticated: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var isRegisterTab by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    // Login state (prefill Alpha 1 Pharma Metro test account via 1-tap button)
+    // Login state
     var loginPhone by remember { mutableStateOf("") }
     var loginPin by remember { mutableStateOf("") }
 
     // Register state
     var regPharmacyName by remember { mutableStateOf("") }
-    var regBranch by remember { mutableStateOf("Alpha 1 Metro") }
+    var regBranch by remember { mutableStateOf("") }
     var regOwnerName by remember { mutableStateOf("") }
     var regPhone by remember { mutableStateOf("") }
     var regEmail by remember { mutableStateOf("") }
     var regPin by remember { mutableStateOf("") }
     var regDl by remember { mutableStateOf("") }
-    var regAddress by remember { mutableStateOf("Near Alpha 1 Metro Station, Greater Noida - 201310") }
+    var regUpi by remember { mutableStateOf("") }
+
+    // Location Picker state
+    var regAddress by remember { mutableStateOf("") }
+    var regCity by remember { mutableStateOf("Greater Noida") }
+    var regState by remember { mutableStateOf("Uttar Pradesh") }
+    var regPincode by remember { mutableStateOf("201310") }
+    var regLat by remember { mutableStateOf(28.4731) }
+    var regLng by remember { mutableStateOf(77.5100) }
+    var locationQuery by remember { mutableStateOf("") }
+    var locationSuggestions by remember { mutableStateOf<List<PickedLocation>>(emptyList()) }
+    var isLocating by remember { mutableStateOf(false) }
+
+    // Auto-suggest matching places (including "alpha1 metro") as the partner types
+    LaunchedEffect(locationQuery) {
+        val q = locationQuery.trim()
+        if (q.length < 2) {
+            locationSuggestions = emptyList()
+            return@LaunchedEffect
+        }
+        kotlinx.coroutines.delay(300)
+        locationSuggestions = PartnerLocationHelper.searchAddress(context, q)
+    }
+
+    // Drug Licence / Certificate upload state
+    var licenceUri by remember { mutableStateOf<Uri?>(null) }
+    var licenceFileName by remember { mutableStateOf<String?>(null) }
+
+    val licencePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            licenceUri = uri
+            licenceFileName = PartnerFileUploader.getDisplayName(context, uri)
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            scope.launch {
+                isLocating = true
+                val picked = PartnerLocationHelper.getCurrentLocation(context)
+                isLocating = false
+                if (picked != null) {
+                    regAddress = picked.addressLine
+                    regCity = picked.city
+                    regState = picked.state
+                    regPincode = picked.pincode
+                    regLat = picked.latitude
+                    regLng = picked.longitude
+                    locationSuggestions = emptyList()
+                    errorMsg = null
+                } else {
+                    errorMsg = "Could not read current GPS location. Try searching your address below."
+                }
+            }
+        } else {
+            errorMsg = "Location permission denied. Search your address instead."
+        }
+    }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xFFF7F8FA))
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
@@ -70,12 +149,12 @@ fun PartnerAuthScreen(
                 color = Color(0xFF18181B)
             )
             Text(
-                text = "Alpha 1 Metro • Live Order Accept & Shiprocket Dispatch",
+                text = "Live Order Accept • FCM Wakeup Alerts • Shiprocket Dispatch",
                 fontSize = 12.sp,
                 color = Color(0xFF64748B)
             )
             Text(
-                text = "Env: ${ApiConfig.environment.envName} • ${ApiConfig.apiBaseUrl}",
+                text = "Server: ${ApiConfig.apiBaseUrl}",
                 fontSize = 10.sp,
                 color = Color(0xFF0F766E),
                 fontWeight = FontWeight.Medium
@@ -132,7 +211,7 @@ fun PartnerAuthScreen(
                     OutlinedTextField(
                         value = loginPhone,
                         onValueChange = { loginPhone = it; errorMsg = null },
-                        label = { Text("Phone Number") },
+                        label = { Text("Registered Phone Number") },
                         placeholder = { Text("+91 97980 61655") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         singleLine = true,
@@ -142,34 +221,11 @@ fun PartnerAuthScreen(
                         value = loginPin,
                         onValueChange = { loginPin = it; errorMsg = null },
                         label = { Text("PIN / Password") },
-                        placeholder = { Text("123456") },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-
-                    // 1-Tap Quick Fill for Alpha 1 Pharma Metro test account
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFFF0FDFA))
-                            .border(1.dp, Color(0xFF10B981).copy(alpha = 0.4f), RoundedCornerShape(10.dp))
-                            .clickable {
-                                loginPhone = "+919798061655"
-                                loginPin = "123456"
-                                errorMsg = null
-                            }
-                            .padding(10.dp)
-                    ) {
-                        Text(
-                            text = "Tap to fill Alpha 1 Pharma Metro: +91 97980 61655 / 123456",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF115E59)
-                        )
-                    }
 
                     Button(
                         enabled = !isLoading && loginPhone.isNotBlank() && loginPin.isNotBlank(),
@@ -193,7 +249,7 @@ fun PartnerAuthScreen(
                                     )
                                     onAuthenticated()
                                 } catch (e: Exception) {
-                                    errorMsg = e.message ?: "Login failed"
+                                    errorMsg = e.message ?: "Login failed. Check phone & PIN."
                                 } finally {
                                     isLoading = false
                                 }
@@ -228,17 +284,179 @@ fun PartnerAuthScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OutlinedTextField(value = regPharmacyName, onValueChange = { regPharmacyName = it }, label = { Text("Pharmacy Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = regBranch, onValueChange = { regBranch = it }, label = { Text("Branch / Landmark") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = regOwnerName, onValueChange = { regOwnerName = it }, label = { Text("Owner Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = regPhone, onValueChange = { regPhone = it }, label = { Text("Phone (+91...)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = regEmail, onValueChange = { regEmail = it }, label = { Text("Email") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = regDl, onValueChange = { regDl = it }, label = { Text("Drug Licence Number") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = regAddress, onValueChange = { regAddress = it }, label = { Text("Store Address") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = regPin, onValueChange = { regPin = it }, label = { Text("PIN / Password (min 4)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text("Store Details", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+                    OutlinedTextField(value = regPharmacyName, onValueChange = { regPharmacyName = it }, label = { Text("Pharmacy Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = regBranch, onValueChange = { regBranch = it }, label = { Text("Branch / Area (e.g. Alpha 1)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = regOwnerName, onValueChange = { regOwnerName = it }, label = { Text("Owner / Pharmacist Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = regPhone, onValueChange = { regPhone = it }, label = { Text("Mobile Number (+91...) *") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = regEmail, onValueChange = { regEmail = it }, label = { Text("Business Email *") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = regDl, onValueChange = { regDl = it }, label = { Text("Drug Licence No. (20B/21B) *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = regUpi, onValueChange = { regUpi = it }, label = { Text("Payout UPI ID (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = regPin, onValueChange = { regPin = it }, label = { Text("Create PIN / Password (min 4) *") }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), singleLine = true, modifier = Modifier.fillMaxWidth())
+
+                    HorizontalDivider(color = Color(0xFFE2E8F0), modifier = Modifier.padding(vertical = 4.dp))
+
+                    // Store Location Picker: Current GPS OR Address Search
+                    Text("Store Location", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+
+                    OutlinedButton(
+                        onClick = {
+                            locationPermissionLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                )
+                            )
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (isLocating) {
+                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Detecting GPS location…")
+                        } else {
+                            Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color(0xFF0F766E))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Use Current GPS Location", color = Color(0xFF0F766E), fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = locationQuery,
+                            onValueChange = { locationQuery = it },
+                            label = { Text("Search Place / Sector / Pincode") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = {
+                                scope.launch {
+                                    isLocating = true
+                                    locationSuggestions = PartnerLocationHelper.searchAddress(context, locationQuery)
+                                    isLocating = false
+                                    if (locationSuggestions.isEmpty()) {
+                                        errorMsg = "No matching location found. Try a broader area or city name."
+                                    } else {
+                                        errorMsg = null
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFF0F766E))
+                        ) {
+                            Icon(Icons.Default.Search, contentDescription = "Search location", tint = Color.White)
+                        }
+                    }
+
+                    if (locationSuggestions.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFFF8FAFC))
+                                .border(1.dp, Color(0xFFCBD5E1), RoundedCornerShape(12.dp))
+                        ) {
+                            locationSuggestions.forEach { suggestion ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            regAddress = suggestion.addressLine
+                                            regCity = suggestion.city
+                                            regState = suggestion.state
+                                            regPincode = suggestion.pincode
+                                            regLat = suggestion.latitude
+                                            regLng = suggestion.longitude
+                                            locationQuery = ""
+                                            locationSuggestions = emptyList()
+                                            errorMsg = null
+                                        }
+                                        .padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color(0xFF0F766E), modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(suggestion.addressLine, fontSize = 12.sp, color = Color(0xFF1E293B))
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = regAddress,
+                        onValueChange = { regAddress = it },
+                        label = { Text("Selected Store Address *") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Text(
+                        text = "Coordinates: ${String.format(Locale.US, "%.4f, %.4f", regLat, regLng)} • $regCity ($regPincode)",
+                        fontSize = 11.sp,
+                        color = Color(0xFF0F766E),
+                        fontWeight = FontWeight.Medium
+                    )
+
+                    HorizontalDivider(color = Color(0xFFE2E8F0), modifier = Modifier.padding(vertical = 4.dp))
+
+                    // Drug Licence Certificate Upload
+                    Text("Drug Licence / Certificate (Image or PDF)", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0F172A))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (licenceUri != null) Color(0xFFF0FDFA) else Color(0xFFF8FAFC))
+                            .border(
+                                1.dp,
+                                if (licenceUri != null) Color(0xFF0F766E) else Color(0xFFCBD5E1),
+                                RoundedCornerShape(12.dp)
+                            )
+                            .clickable {
+                                licencePicker.launch(arrayOf("image/*", "application/pdf"))
+                            }
+                            .padding(12.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = if (licenceUri != null) Icons.Default.CheckCircle else Icons.Default.AttachFile,
+                                contentDescription = null,
+                                tint = Color(0xFF0F766E),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = licenceFileName ?: "Tap to upload Form 20B / 21B certificate",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF0F172A)
+                                )
+                                Text(
+                                    text = if (licenceUri != null) "Attached — will upload automatically on registration" else "Supports JPG, PNG, PDF (max 8 MB)",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF64748B)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
 
                     Button(
-                        enabled = !isLoading && regPharmacyName.isNotBlank() && regPhone.isNotBlank() && regEmail.isNotBlank() && regDl.isNotBlank() && regPin.length >= 4,
+                        enabled = !isLoading &&
+                            regPharmacyName.isNotBlank() &&
+                            regPhone.isNotBlank() &&
+                            regEmail.isNotBlank() &&
+                            regDl.isNotBlank() &&
+                            regAddress.isNotBlank() &&
+                            regPin.length >= 4,
                         onClick = {
                             scope.launch {
                                 isLoading = true
@@ -248,15 +466,19 @@ fun PartnerAuthScreen(
                                         PartnerApiClient.api.register(
                                             PartnerRegisterRequest(
                                                 pharmacyName = regPharmacyName.trim(),
-                                                branch = regBranch.trim(),
+                                                branch = regBranch.ifBlank { regCity }.trim(),
                                                 ownerName = regOwnerName.ifBlank { regPharmacyName }.trim(),
                                                 phone = regPhone.trim(),
                                                 email = regEmail.trim(),
                                                 password = regPin.trim(),
                                                 drugLicenceNumber = regDl.trim(),
                                                 address = regAddress.trim(),
-                                                latitude = 28.4731,
-                                                longitude = 77.5100
+                                                city = regCity.trim(),
+                                                state = regState.trim(),
+                                                pincode = regPincode.trim(),
+                                                upiVpa = regUpi.trim().ifBlank { null },
+                                                latitude = regLat,
+                                                longitude = regLng
                                             )
                                         )
                                     }
@@ -268,6 +490,17 @@ fun PartnerAuthScreen(
                                         pharmacyBranch = res.pharmacy.branch,
                                         pharmacyPhone = res.pharmacy.phone
                                     )
+
+                                    // Upload attached Drug Licence certificate right after session token is saved
+                                    licenceUri?.let { uri ->
+                                        withContext(Dispatchers.IO) {
+                                            val part = PartnerFileUploader.uriToMultipartPart(context, uri)
+                                            if (part != null) {
+                                                PartnerApiClient.api.uploadLicence(part)
+                                            }
+                                        }
+                                    }
+
                                     onAuthenticated()
                                 } catch (e: Exception) {
                                     errorMsg = e.message ?: "Registration failed"
@@ -306,6 +539,7 @@ fun PartnerAuthScreen(
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
     }
 }
-

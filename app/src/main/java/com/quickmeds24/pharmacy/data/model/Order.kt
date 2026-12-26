@@ -36,6 +36,22 @@ data class OrderItem(
         get() = quantityConfirmed * sellingPrice
 }
 
+data class RiderPickupInfo(
+    val statusName: String,
+    val stage: String?,
+    val name: String?,
+    val phone: String?,
+    val vehicleNumber: String?,
+    val courierName: String?,
+    val awbCode: String?,
+    val riderLat: Double?,
+    val riderLng: Double?,
+    val shopLat: Double,
+    val shopLng: Double,
+    val shopName: String,
+    val isPrePickup: Boolean
+)
+
 data class Order(
     val id: String,
     val orderId: String,
@@ -49,7 +65,8 @@ data class Order(
     var orderStatus: OrderStatus,
     val customerNote: String? = null,
     val items: List<OrderItem>,
-    val waveNumber: Int = 1
+    val waveNumber: Int = 1,
+    val riderInfo: RiderPickupInfo? = null
 ) {
     fun getRemainingSeconds(nowEpochMs: Long = System.currentTimeMillis()): Long {
         val diffMs = expiresAtEpochMs - nowEpochMs

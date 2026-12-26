@@ -14,42 +14,15 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0.0"
+        resValue("string", "app_name", "QuickMeds24 Partner")
+        buildConfigField("String", "ENV_NAME", "\"prod\"")
+        buildConfigField("String", "API_BASE_URL", "\"https://api.qwikmeds24.com/\"")
+        buildConfigField("String", "WS_BASE_URL", "\"wss://api.qwikmeds24.com/\"")
+        manifestPlaceholders["usesCleartextTraffic"] = false
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
-        }
-    }
-
-    flavorDimensions += "env"
-    productFlavors {
-        create("localStaging") {
-            dimension = "env"
-            applicationIdSuffix = ".localstaging"
-            versionNameSuffix = "-local"
-            resValue("string", "app_name", "QuickMeds24 Partner Local")
-            buildConfigField("String", "ENV_NAME", "\"localStaging\"")
-            buildConfigField("String", "API_BASE_URL", "\"http://10.26.207.236:4000/\"")
-            buildConfigField("String", "WS_BASE_URL", "\"ws://10.26.207.236:4000/\"")
-            manifestPlaceholders["usesCleartextTraffic"] = true
-        }
-        create("staging") {
-            dimension = "env"
-            applicationIdSuffix = ".staging"
-            versionNameSuffix = "-staging"
-            resValue("string", "app_name", "QuickMeds24 Partner Staging")
-            buildConfigField("String", "ENV_NAME", "\"staging\"")
-            buildConfigField("String", "API_BASE_URL", "\"https://baking-deserve-ordering-limitation.trycloudflare.com/\"")
-            buildConfigField("String", "WS_BASE_URL", "\"wss://baking-deserve-ordering-limitation.trycloudflare.com/\"")
-            manifestPlaceholders["usesCleartextTraffic"] = false
-        }
-        create("prod") {
-            dimension = "env"
-            resValue("string", "app_name", "QuickMeds24 Partner")
-            buildConfigField("String", "ENV_NAME", "\"prod\"")
-            buildConfigField("String", "API_BASE_URL", "\"https://api.quickmeds24.com/\"")
-            buildConfigField("String", "WS_BASE_URL", "\"wss://api.quickmeds24.com/\"")
-            manifestPlaceholders["usesCleartextTraffic"] = false
         }
     }
 
@@ -96,6 +69,17 @@ dependencies {
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.google.code.gson:gson:2.11.0")
 
+    // Firebase Cloud Messaging (killed-app high-priority wakeup pushes)
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-messaging")
+
+    // Native OpenStreetMap SDK (fast 60fps street maps, zero WebView, zero billing)
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
+
     debugImplementation(libs.androidx.ui.tooling)
+}
+
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }
 

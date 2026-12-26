@@ -14,6 +14,8 @@ import com.quickmeds24.pharmacy.ui.screens.MainScreen
 import com.quickmeds24.pharmacy.ui.screens.NavigationTab
 import com.quickmeds24.pharmacy.ui.screens.PartnerAuthScreen
 import com.quickmeds24.pharmacy.ui.theme.QuickMeds24Theme
+import com.quickmeds24.pharmacy.util.FcmTokenSync
+import com.quickmeds24.pharmacy.util.OrderAlertManager
 
 class MainActivity : ComponentActivity() {
 
@@ -22,6 +24,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         PartnerTokenManager.init(this)
+        OrderAlertManager.initChannel(this)
+        FcmTokenSync.syncIfLoggedIn(this)
         handleIntent(intent)
         enableEdgeToEdge()
         setContent {
@@ -36,7 +40,10 @@ class MainActivity : ComponentActivity() {
                         onLogout = { isLoggedIn = false }
                     )
                 } else {
-                    PartnerAuthScreen(onAuthenticated = { isLoggedIn = true })
+                    PartnerAuthScreen(onAuthenticated = {
+                        isLoggedIn = true
+                        FcmTokenSync.syncIfLoggedIn(this@MainActivity)
+                    })
                 }
             }
         }

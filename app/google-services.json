@@ -1,0 +1,68 @@
+{
+  "project_info": {
+    "project_number": "689726268027",
+    "project_id": "qwikmeds24-85535",
+    "storage_bucket": "qwikmeds24-85535.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:689726268027:android:7f205bb17115da7357b8de",
+        "android_client_info": {
+          "package_name": "com.quickmeds24.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDAJFHrlXUE242PJisrxmkYQ75bXSSCPwA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:689726268027:android:3dd4b9cddd7a93d657b8de",
+        "android_client_info": {
+          "package_name": "com.quickmeds24.app.staging"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDAJFHrlXUE242PJisrxmkYQ75bXSSCPwA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:689726268027:android:4300937286c05ce457b8de",
+        "android_client_info": {
+          "package_name": "com.quickmeds24.pharmacy"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDAJFHrlXUE242PJisrxmkYQ75bXSSCPwA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
+
