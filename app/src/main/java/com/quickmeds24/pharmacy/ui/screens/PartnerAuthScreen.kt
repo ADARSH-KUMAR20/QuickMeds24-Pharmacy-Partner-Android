@@ -1,6 +1,9 @@
 package com.quickmeds24.pharmacy.ui.screens
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,9 +35,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.quickmeds24.pharmacy.data.api.ApiConfig
 import com.quickmeds24.pharmacy.data.api.PartnerApiClient
+import com.quickmeds24.pharmacy.data.api.PartnerEmailSendOtpRequest
+import com.quickmeds24.pharmacy.data.api.PartnerEmailVerifyOtpRequest
 import com.quickmeds24.pharmacy.data.api.PartnerLoginRequest
 import com.quickmeds24.pharmacy.data.api.PartnerRegisterRequest
 import com.quickmeds24.pharmacy.data.api.PartnerTokenManager
+import com.quickmeds24.pharmacy.util.FirebasePhoneAuthHelper
 import com.quickmeds24.pharmacy.util.PartnerFileUploader
 import com.quickmeds24.pharmacy.util.PartnerLocationHelper
 import com.quickmeds24.pharmacy.util.PickedLocation
@@ -42,6 +48,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+
+private fun Context.findPartnerActivity(): Activity? {
+    var ctx: Context? = this
+    while (ctx is ContextWrapper) {
+        if (ctx is Activity) return ctx
+        ctx = ctx.baseContext
+    }
+    return null
+}
 
 @Composable
 fun PartnerAuthScreen(
@@ -54,7 +69,11 @@ fun PartnerAuthScreen(
     var isLoading by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
-    // Login state
+    // Login state (Email OTP default + optional Phone/PIN fallback)
+    var useEmailOtpLogin by remember { mutableStateOf(true) }
+    var loginEmail by remember { mutableStateOf("") }
+    var loginOtp by remember { mutableStateOf("") }
+    var loginOtpSent by remember { mutableStateOf(false) }
     var loginPhone by remember { mutableStateOf("") }
     var loginPin by remember { mutableStateOf("") }
 
@@ -63,10 +82,34 @@ fun PartnerAuthScreen(
     var regBranch by remember { mutableStateOf("") }
     var regOwnerName by remember { mutableStateOf("") }
     var regPhone by remember { mutableStateOf("") }
+    var regPhoneOtp by remember { mutableStateOf("") }
+    var regPhoneOtpSent by remember { mutableStateOf(false) }
+    var regPhoneVerified by remember { mutableStateOf(false) }
+    var regPhoneIdToken by remember { mutableStateOf<String?>(null) }
+    var isPhoneBusy by remember { mutableStateOf(false) }
     var regEmail by remember { mutableStateOf("") }
+    var regEmailOtp by remember { mutableStateOf("") }
+    var regOtpSent by remember { mutableStateOf(false) }
+    var regEmailVerified by remember { mutableStateOf(false) }
     var regPin by remember { mutableStateOf("") }
     var regDl by remember { mutableStateOf("") }
     var regUpi by remember { mutableStateOf("") }
+    var infoMsg by remember { mutableStateOf<String?>(null) }
+
+    fun extractPartnerError(e: Throwable, fallback: String): String {
+        if (e is retrofit2.HttpException) {
+            val raw = try { e.response()?.errorBody()?.string() } catch (_: Exception) { null }
+            if (!raw.isNullOrBlank()) {
+                try {
+                    val obj = org.json.JSONObject(raw)
+                    val m = obj.opt("message")
+                    if (m is org.json.JSONArray && m.length() > 0) return m.optString(0)
+                    if (m is String && m.isNotBlank()) return m
+                } catch (_: Exception) {}
+            }
+        }
+        return e.message?.takeIf { it.isNotBlank() } ?: fallback
+    }
 
     // Location Picker state
     var regAddress by remember { mutableStateOf("") }
@@ -194,7 +237,7 @@ fun PartnerAuthScreen(
         }
 
         if (!isRegisterTab) {
-            // LOGIN FORM
+            // LOGIN FORM (Live Email OTP default + optional Phone/PIN)
             Card(
                 shape = RoundedCornerShape(18.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -208,64 +251,172 @@ fun PartnerAuthScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    OutlinedTextField(
-                        value = loginPhone,
-                        onValueChange = { loginPhone = it; errorMsg = null },
-                        label = { Text("Registered Phone Number") },
-                        placeholder = { Text("+91 97980 61655") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = loginPin,
-                        onValueChange = { loginPin = it; errorMsg = null },
-                        label = { Text("PIN / Password") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Button(
-                        enabled = !isLoading && loginPhone.isNotBlank() && loginPin.isNotBlank(),
-                        onClick = {
-                            scope.launch {
-                                isLoading = true
+                    if (useEmailOtpLogin) {
+                        OutlinedTextField(
+                            value = loginEmail,
+                            onValueChange = {
+                                loginEmail = it
+                                loginOtpSent = false
+                                loginOtp = ""
                                 errorMsg = null
-                                try {
-                                    val res = withContext(Dispatchers.IO) {
-                                        PartnerApiClient.api.login(
-                                            PartnerLoginRequest(loginPhone.trim(), loginPin.trim())
-                                        )
-                                    }
-                                    PartnerTokenManager.saveSession(
-                                        accessToken = res.accessToken,
-                                        refreshToken = res.refreshToken,
-                                        pharmacyId = res.pharmacy.id,
-                                        pharmacyName = res.pharmacy.name,
-                                        pharmacyBranch = res.pharmacy.branch,
-                                        pharmacyPhone = res.pharmacy.phone
-                                    )
-                                    onAuthenticated()
-                                } catch (e: Exception) {
-                                    errorMsg = e.message ?: "Login failed. Check phone & PIN."
-                                } finally {
-                                    isLoading = false
-                                }
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                    ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                        } else {
-                            Text("Sign In & Go Online", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                infoMsg = null
+                            },
+                            label = { Text("Registered Business Email") },
+                            placeholder = { Text("pharmacy@example.com") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (loginOtpSent) {
+                            OutlinedTextField(
+                                value = loginOtp,
+                                onValueChange = { loginOtp = it.filter { c -> c.isDigit() }.take(6); errorMsg = null },
+                                label = { Text("6-Digit Email OTP") },
+                                placeholder = { Text("Enter OTP from inbox") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
+
+                        Button(
+                            enabled = !isLoading && loginEmail.contains("@") && (!loginOtpSent || loginOtp.length == 6),
+                            onClick = {
+                                scope.launch {
+                                    isLoading = true
+                                    errorMsg = null
+                                    infoMsg = null
+                                    try {
+                                        if (!loginOtpSent) {
+                                            withContext(Dispatchers.IO) {
+                                                PartnerApiClient.api.sendEmailOtp(
+                                                    PartnerEmailSendOtpRequest(
+                                                        email = loginEmail.trim().lowercase(),
+                                                        mode = "LOGIN"
+                                                    )
+                                                )
+                                            }
+                                            loginOtpSent = true
+                                            infoMsg = "6-digit OTP sent to ${loginEmail.trim().lowercase()}. Check inbox/spam."
+                                        } else {
+                                            val res = withContext(Dispatchers.IO) {
+                                                PartnerApiClient.api.verifyEmailOtpLogin(
+                                                    PartnerEmailVerifyOtpRequest(
+                                                        email = loginEmail.trim().lowercase(),
+                                                        otp = loginOtp.trim(),
+                                                        mode = "LOGIN"
+                                                    )
+                                                )
+                                            }
+                                            PartnerTokenManager.saveSession(
+                                                accessToken = res.accessToken,
+                                                refreshToken = res.refreshToken,
+                                                pharmacyId = res.pharmacy.id,
+                                                pharmacyName = res.pharmacy.name,
+                                                pharmacyBranch = res.pharmacy.branch,
+                                                pharmacyPhone = res.pharmacy.phone
+                                            )
+                                            onAuthenticated()
+                                        }
+                                    } catch (e: Exception) {
+                                        errorMsg = extractPartnerError(e, "Email OTP failed. Please try again.")
+                                    } finally {
+                                        isLoading = false
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                        ) {
+                            if (isLoading) {
+                                CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                            } else {
+                                Text(
+                                    if (loginOtpSent) "Verify OTP & Go Online" else "Send Login OTP",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = loginPhone,
+                            onValueChange = { loginPhone = it; errorMsg = null },
+                            label = { Text("Registered Phone Number") },
+                            placeholder = { Text("+91 98765 43210") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = loginPin,
+                            onValueChange = { loginPin = it; errorMsg = null },
+                            label = { Text("PIN / Password") },
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Button(
+                            enabled = !isLoading && loginPhone.isNotBlank() && loginPin.isNotBlank(),
+                            onClick = {
+                                scope.launch {
+                                    isLoading = true
+                                    errorMsg = null
+                                    try {
+                                        val res = withContext(Dispatchers.IO) {
+                                            PartnerApiClient.api.login(
+                                                PartnerLoginRequest(loginPhone.trim(), loginPin.trim())
+                                            )
+                                        }
+                                        PartnerTokenManager.saveSession(
+                                            accessToken = res.accessToken,
+                                            refreshToken = res.refreshToken,
+                                            pharmacyId = res.pharmacy.id,
+                                            pharmacyName = res.pharmacy.name,
+                                            pharmacyBranch = res.pharmacy.branch,
+                                            pharmacyPhone = res.pharmacy.phone
+                                        )
+                                        onAuthenticated()
+                                    } catch (e: Exception) {
+                                        errorMsg = extractPartnerError(e, "Login failed. Check phone & PIN.")
+                                    } finally {
+                                        isLoading = false
+                                    }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                        ) {
+                            if (isLoading) {
+                                CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                            } else {
+                                Text("Sign In & Go Online", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+
+                    TextButton(
+                        onClick = {
+                            useEmailOtpLogin = !useEmailOtpLogin
+                            errorMsg = null
+                            infoMsg = null
+                        },
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Text(
+                            if (useEmailOtpLogin) "Use Phone & PIN instead" else "Use Live Email OTP instead",
+                            color = Color(0xFF0F766E),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }
@@ -288,8 +439,245 @@ fun PartnerAuthScreen(
                     OutlinedTextField(value = regPharmacyName, onValueChange = { regPharmacyName = it }, label = { Text("Pharmacy Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = regBranch, onValueChange = { regBranch = it }, label = { Text("Branch / Area (e.g. Alpha 1)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = regOwnerName, onValueChange = { regOwnerName = it }, label = { Text("Owner / Pharmacist Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = regPhone, onValueChange = { regPhone = it }, label = { Text("Mobile Number (+91...) *") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = regEmail, onValueChange = { regEmail = it }, label = { Text("Business Email *") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), singleLine = true, modifier = Modifier.fillMaxWidth())
+                    val phoneDigitsInline = regPhone.filter { it.isDigit() }.takeLast(10)
+                    val phoneValidInline = phoneDigitsInline.length == 10 && phoneDigitsInline.first() in '6'..'9'
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = regPhone,
+                            onValueChange = {
+                                val cleaned = it.filter { c -> c.isDigit() || c == '+' }.take(13)
+                                if (cleaned != regPhone) {
+                                    regPhone = cleaned
+                                    regPhoneVerified = false
+                                    regPhoneIdToken = null
+                                    regPhoneOtpSent = false
+                                    regPhoneOtp = ""
+                                }
+                            },
+                            label = { Text("Mobile Number (10-digit) *") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (regPhoneVerified) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFFDCFCE7))
+                                    .padding(horizontal = 10.dp, vertical = 12.dp)
+                            ) {
+                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF166534), modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Verified", color = Color(0xFF166534), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        } else {
+                            Button(
+                                enabled = !isLoading && !isPhoneBusy && phoneValidInline,
+                                onClick = {
+                                    val activity = context.findPartnerActivity()
+                                    if (activity == null) {
+                                        errorMsg = "Unable to open phone verification screen."
+                                        return@Button
+                                    }
+                                    isPhoneBusy = true
+                                    errorMsg = null
+                                    infoMsg = null
+                                    val e164 = "+91$phoneDigitsInline"
+                                    FirebasePhoneAuthHelper.sendOtp(
+                                        activity = activity,
+                                        e164Phone = e164,
+                                        isResend = regPhoneOtpSent,
+                                        onCodeSent = {
+                                            isPhoneBusy = false
+                                            regPhoneOtpSent = true
+                                            infoMsg = "SMS OTP sent to $e164. Enter the 6-digit code below."
+                                        },
+                                        onAutoVerified = { idToken ->
+                                            isPhoneBusy = false
+                                            regPhoneVerified = true
+                                            regPhoneIdToken = idToken
+                                            regPhoneOtpSent = false
+                                            infoMsg = "Mobile number verified!"
+                                        },
+                                        onError = { msg ->
+                                            isPhoneBusy = false
+                                            errorMsg = msg
+                                        }
+                                    )
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)
+                            ) {
+                                if (isPhoneBusy) {
+                                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                                } else {
+                                    Text(if (regPhoneOtpSent) "Resend" else "Verify", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                    if (regPhoneOtpSent && !regPhoneVerified) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = regPhoneOtp,
+                                onValueChange = { regPhoneOtp = it.filter { c -> c.isDigit() }.take(6) },
+                                label = { Text("Enter 6-Digit SMS OTP") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                enabled = !isLoading && !isPhoneBusy && regPhoneOtp.length == 6,
+                                onClick = {
+                                    isPhoneBusy = true
+                                    errorMsg = null
+                                    FirebasePhoneAuthHelper.verifyCode(
+                                        otpCode = regPhoneOtp,
+                                        onSuccess = { idToken ->
+                                            isPhoneBusy = false
+                                            regPhoneVerified = true
+                                            regPhoneIdToken = idToken
+                                            regPhoneOtpSent = false
+                                            infoMsg = "Mobile number verified!"
+                                        },
+                                        onError = { msg ->
+                                            isPhoneBusy = false
+                                            errorMsg = msg
+                                        }
+                                    )
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
+                            ) {
+                                Text("Confirm", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = regEmail,
+                            onValueChange = {
+                                regEmail = it
+                                regEmailVerified = false
+                                regOtpSent = false
+                                regEmailOtp = ""
+                                infoMsg = null
+                            },
+                            label = { Text("Business Email *") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (regEmailVerified) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFFDCFCE7))
+                                    .padding(horizontal = 10.dp, vertical = 12.dp)
+                            ) {
+                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF166534), modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Verified", color = Color(0xFF166534), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        } else {
+                            Button(
+                                enabled = !isLoading && regEmail.contains("@"),
+                                onClick = {
+                                    scope.launch {
+                                        isLoading = true
+                                        errorMsg = null
+                                        infoMsg = null
+                                        try {
+                                            withContext(Dispatchers.IO) {
+                                                PartnerApiClient.api.sendEmailOtp(
+                                                    PartnerEmailSendOtpRequest(
+                                                        email = regEmail.trim().lowercase(),
+                                                        mode = "REGISTER",
+                                                        pharmacyName = regPharmacyName.trim().ifBlank { null }
+                                                    )
+                                                )
+                                            }
+                                            regOtpSent = true
+                                            infoMsg = "OTP sent to ${regEmail.trim().lowercase()}. Enter it below to verify."
+                                        } catch (e: Exception) {
+                                            errorMsg = extractPartnerError(e, "Failed to send email OTP.")
+                                        } finally {
+                                            isLoading = false
+                                        }
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)
+                            ) {
+                                Text(if (regOtpSent) "Resend" else "Verify", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    if (regOtpSent && !regEmailVerified) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = regEmailOtp,
+                                onValueChange = { regEmailOtp = it.filter { c -> c.isDigit() }.take(6) },
+                                label = { Text("Enter 6-Digit Email OTP") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                enabled = !isLoading && regEmailOtp.length == 6,
+                                onClick = {
+                                    scope.launch {
+                                        isLoading = true
+                                        errorMsg = null
+                                        infoMsg = null
+                                        try {
+                                            withContext(Dispatchers.IO) {
+                                                PartnerApiClient.api.verifyEmailOtpRegister(
+                                                    PartnerEmailVerifyOtpRequest(
+                                                        email = regEmail.trim().lowercase(),
+                                                        otp = regEmailOtp.trim(),
+                                                        mode = "REGISTER"
+                                                    )
+                                                )
+                                            }
+                                            regEmailVerified = true
+                                            infoMsg = "Business email verified!"
+                                        } catch (e: Exception) {
+                                            errorMsg = extractPartnerError(e, "Incorrect or expired OTP.")
+                                        } finally {
+                                            isLoading = false
+                                        }
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
+                            ) {
+                                Text("Confirm", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                     OutlinedTextField(value = regDl, onValueChange = { regDl = it }, label = { Text("Drug Licence No. (20B/21B) *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = regUpi, onValueChange = { regUpi = it }, label = { Text("Payout UPI ID (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = regPin, onValueChange = { regPin = it }, label = { Text("Create PIN / Password (min 4) *") }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -449,11 +837,15 @@ fun PartnerAuthScreen(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
+                    val regPhoneDigits = regPhone.filter { it.isDigit() }.takeLast(10)
+                    val isRegPhoneValid = regPhoneDigits.length == 10 && regPhoneDigits.first() in '6'..'9'
                     Button(
                         enabled = !isLoading &&
                             regPharmacyName.isNotBlank() &&
-                            regPhone.isNotBlank() &&
-                            regEmail.isNotBlank() &&
+                            isRegPhoneValid &&
+                            regPhoneVerified &&
+                            !regPhoneIdToken.isNullOrBlank() &&
+                            regEmailVerified &&
                             regDl.isNotBlank() &&
                             regAddress.isNotBlank() &&
                             regPin.length >= 4,
@@ -468,8 +860,9 @@ fun PartnerAuthScreen(
                                                 pharmacyName = regPharmacyName.trim(),
                                                 branch = regBranch.ifBlank { regCity }.trim(),
                                                 ownerName = regOwnerName.ifBlank { regPharmacyName }.trim(),
-                                                phone = regPhone.trim(),
-                                                email = regEmail.trim(),
+                                                phone = "+91$regPhoneDigits",
+                                                firebasePhoneIdToken = regPhoneIdToken,
+                                                email = regEmail.trim().lowercase(),
                                                 password = regPin.trim(),
                                                 drugLicenceNumber = regDl.trim(),
                                                 address = regAddress.trim(),
@@ -503,7 +896,7 @@ fun PartnerAuthScreen(
 
                                     onAuthenticated()
                                 } catch (e: Exception) {
-                                    errorMsg = e.message ?: "Registration failed"
+                                    errorMsg = extractPartnerError(e, "Registration failed")
                                 } finally {
                                     isLoading = false
                                 }
@@ -522,6 +915,21 @@ fun PartnerAuthScreen(
                         }
                     }
                 }
+            }
+        }
+
+        if (!infoMsg.isNullOrBlank()) {
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFDCFCE7)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = infoMsg ?: "",
+                    fontSize = 12.sp,
+                    color = Color(0xFF166534),
+                    modifier = Modifier.padding(12.dp)
+                )
             }
         }
 

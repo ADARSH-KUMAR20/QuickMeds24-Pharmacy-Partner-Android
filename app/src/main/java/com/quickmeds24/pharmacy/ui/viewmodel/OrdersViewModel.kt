@@ -127,7 +127,7 @@ class OrdersViewModel(
                 val newestPending = repository.orders.value.firstOrNull {
                     it.status == OrderRequestStatus.PENDING
                 }
-                if (newestPending != null && OrderAlertManager.shouldAlert(newestPending.id, newestPending.waveNumber)) {
+                if (newestPending != null && OrderAlertManager.shouldAlert(newestPending.id, newestPending.waveNumber, newestPending.orderId)) {
                     // Always stop & replace the previous alert before firing the new one (never stack!)
                     OrderAlertManager.stopAlertSoundAndVibration(context)
                     OrderAlertManager.cancelOrderNotification(context, newestPending.id)
@@ -161,6 +161,8 @@ class OrdersViewModel(
 
     fun confirmAccept(orderId: String, items: List<OrderItem>, context: Context? = null) {
         viewModelScope.launch {
+            val matchedCode = orders.value.firstOrNull { it.id == orderId }?.orderId
+            OrderAlertManager.markOrderHandled(orderId, matchedCode)
             context?.let {
                 OrderAlertManager.stopAlertSoundAndVibration(it)
                 OrderAlertManager.cancelOrderNotification(it, orderId)
@@ -174,6 +176,8 @@ class OrdersViewModel(
 
     fun confirmReject(orderId: String, reason: String, context: Context? = null) {
         viewModelScope.launch {
+            val matchedCode = orders.value.firstOrNull { it.id == orderId }?.orderId
+            OrderAlertManager.markOrderHandled(orderId, matchedCode)
             context?.let {
                 OrderAlertManager.stopAlertSoundAndVibration(it)
                 OrderAlertManager.cancelOrderNotification(it, orderId)

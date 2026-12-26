@@ -64,8 +64,8 @@ class FcmMessagingService : FirebaseMessagingService() {
         val deliveryArea = data["deliveryArea"] ?: "Customer Location"
         val distanceKm = data["distanceKm"]?.toDoubleOrNull() ?: 0.0
 
-        if (!OrderAlertManager.shouldAlert(requestId, waveNumber)) {
-            Log.d(TAG, "Skipping duplicate alert for $requestId wave=$waveNumber")
+        if (!OrderAlertManager.shouldAlert(requestId, waveNumber, orderCode)) {
+            Log.d(TAG, "Skipping duplicate alert for $requestId ($orderCode) wave=$waveNumber")
             return
         }
 

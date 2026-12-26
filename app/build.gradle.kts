@@ -69,9 +69,10 @@ dependencies {
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.google.code.gson:gson:2.11.0")
 
-    // Firebase Cloud Messaging (killed-app high-priority wakeup pushes)
+    // Firebase Cloud Messaging (killed-app high-priority wakeup pushes) + Phone Auth OTP
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-messaging")
+    implementation("com.google.firebase:firebase-auth")
 
     // Native OpenStreetMap SDK (fast 60fps street maps, zero WebView, zero billing)
     implementation("org.osmdroid:osmdroid-android:6.1.20")

@@ -35,14 +35,31 @@ object OrderAlertManager {
 
     private var mediaPlayer: MediaPlayer? = null
     private val alertedKeys: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+    private val handledOrderIds: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
 
-    fun shouldAlert(orderId: String, waveNumber: Int): Boolean {
+    fun shouldAlert(orderId: String, waveNumber: Int, orderCode: String? = null): Boolean {
+        if (handledOrderIds.contains(orderId) || (!orderCode.isNullOrBlank() && handledOrderIds.contains(orderCode))) {
+            return false
+        }
         val key = "$orderId:w$waveNumber"
-        return alertedKeys.add(key)
+        val codeKey = if (!orderCode.isNullOrBlank()) "$orderCode:w$waveNumber" else null
+        if (alertedKeys.contains(key) || (codeKey != null && alertedKeys.contains(codeKey))) {
+            return false
+        }
+        alertedKeys.add(key)
+        if (codeKey != null) alertedKeys.add(codeKey)
+        return true
+    }
+
+    fun markOrderHandled(vararg ids: String?) {
+        ids.filterNotNull().filter { it.isNotBlank() }.forEach { id ->
+            handledOrderIds.add(id)
+        }
     }
 
     fun clearAlertedCache() {
         alertedKeys.clear()
+        handledOrderIds.clear()
     }
 
     private fun getChimeUri(context: Context): Uri =
@@ -129,6 +146,7 @@ object OrderAlertManager {
     }
 
     fun cancelOrderNotification(context: Context, @Suppress("UNUSED_PARAMETER") orderId: String) {
+        stopAlertSoundAndVibration(context)
         try {
             NotificationManagerCompat.from(context).cancel(ACTIVE_ALERT_NOTIFICATION_ID)
         } catch (_: Exception) {

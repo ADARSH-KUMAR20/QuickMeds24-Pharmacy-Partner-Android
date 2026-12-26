@@ -24,6 +24,25 @@ import retrofit2.http.Part
 import retrofit2.http.Path
 import java.util.concurrent.TimeUnit
 
+data class PartnerEmailSendOtpRequest(
+    @SerializedName("email") val email: String,
+    @SerializedName("mode") val mode: String = "LOGIN",
+    @SerializedName("pharmacyName") val pharmacyName: String? = null
+)
+
+data class PartnerEmailVerifyOtpRequest(
+    @SerializedName("email") val email: String,
+    @SerializedName("otp") val otp: String,
+    @SerializedName("mode") val mode: String = "LOGIN"
+)
+
+data class PartnerEmailOtpOkResponse(
+    @SerializedName("ok") val ok: Boolean,
+    @SerializedName("email") val email: String? = null,
+    @SerializedName("verified") val verified: Boolean = false,
+    @SerializedName("message") val message: String? = null
+)
+
 data class PartnerLoginRequest(
     @SerializedName("phone") val phone: String,
     @SerializedName("password") val password: String
@@ -34,6 +53,7 @@ data class PartnerRegisterRequest(
     @SerializedName("branch") val branch: String,
     @SerializedName("ownerName") val ownerName: String,
     @SerializedName("phone") val phone: String,
+    @SerializedName("firebasePhoneIdToken") val firebasePhoneIdToken: String? = null,
     @SerializedName("email") val email: String,
     @SerializedName("password") val password: String,
     @SerializedName("drugLicenceNumber") val drugLicenceNumber: String,
@@ -154,6 +174,15 @@ interface PartnerBackendApi {
     @POST("api/v1/partner/auth/login")
     suspend fun login(@Body request: PartnerLoginRequest): PartnerAuthResponse
 
+    @POST("api/v1/partner/auth/email/send-otp")
+    suspend fun sendEmailOtp(@Body request: PartnerEmailSendOtpRequest): PartnerEmailOtpOkResponse
+
+    @POST("api/v1/partner/auth/email/verify-otp")
+    suspend fun verifyEmailOtpLogin(@Body request: PartnerEmailVerifyOtpRequest): PartnerAuthResponse
+
+    @POST("api/v1/partner/auth/email/verify-otp")
+    suspend fun verifyEmailOtpRegister(@Body request: PartnerEmailVerifyOtpRequest): PartnerEmailOtpOkResponse
+
     @POST("api/v1/partner/auth/register")
     suspend fun register(@Body request: PartnerRegisterRequest): PartnerAuthResponse
 
@@ -203,6 +232,8 @@ object PartnerApiClient {
         val path = req.url.encodedPath
         val isPublic = path.endsWith("/partner/auth/login") ||
             path.endsWith("/partner/auth/register") ||
+            path.endsWith("/partner/auth/email/send-otp") ||
+            path.endsWith("/partner/auth/email/verify-otp") ||
             path.endsWith("/auth/refresh")
         val token = if (!isPublic) PartnerTokenManager.accessToken else null
         val updated = if (!token.isNullOrBlank()) {

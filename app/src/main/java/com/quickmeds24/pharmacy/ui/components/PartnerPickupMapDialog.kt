@@ -101,15 +101,27 @@ fun PartnerPickupMapDialog(
     val cleanPhone = (info.phone ?: "").filter { it.isDigit() || it == '+' }
     val canCall = cleanPhone.count { it.isDigit() } >= 10
 
-    // Fetch Rider -> Shop road route ONCE when first valid rider coordinate arrives (zero jitter/U-turn loops!)
+    // Fetch Rider -> Shop road route ONCE, and auto-reroute (max once / 10s) if rider takes a different road > 90m away!
     var routePoints by remember { mutableStateOf<List<GeoPoint>>(emptyList()) }
     var lockedOrigin by remember { mutableStateOf<GeoPoint?>(null) }
+    var lastRerouteMs by remember { mutableStateOf(0L) }
+    var rerouteTrigger by remember { mutableStateOf(0) }
     LaunchedEffect(hasRiderGps, info.shopLat, info.shopLng) {
         if (hasRiderGps && lockedOrigin == null) {
             val start = GeoPoint(info.riderLat!!, info.riderLng!!)
             val end = GeoPoint(info.shopLat, info.shopLng)
             lockedOrigin = start
             routePoints = fetchPartnerOsrmLine(start, end) ?: listOf(start, end)
+        }
+    }
+    LaunchedEffect(rerouteTrigger) {
+        if (rerouteTrigger == 0 || !hasRiderGps) return@LaunchedEffect
+        val start = GeoPoint(info.riderLat!!, info.riderLng!!)
+        val end = GeoPoint(info.shopLat, info.shopLng)
+        val fresh = fetchPartnerOsrmLine(start, end)
+        if (fresh != null && fresh.size >= 2) {
+            lockedOrigin = start
+            routePoints = fresh
         }
     }
 
@@ -120,6 +132,7 @@ fun PartnerPickupMapDialog(
     var initialFitDone by remember { mutableStateOf(false) }
     var lastRoadDist by remember { mutableStateOf<Double?>(null) }
     var lastGeo by remember { mutableStateOf<GeoPoint?>(null) }
+    var lastBearing by remember { mutableStateOf(0f) }
     var animator by remember { mutableStateOf<ValueAnimator?>(null) }
 
     fun fitCamera(map: MapView) {
@@ -252,7 +265,7 @@ fun PartnerPickupMapDialog(
                                 val startGeo = lockedOrigin ?: rawTarget
                                 val activeRoad = routePoints.ifEmpty { listOf(startGeo, shopGeo) }
                                 val tracker = if (activeRoad.size >= 2) PartnerRoadTracker(activeRoad) else null
-                                val projDist = tracker?.projectIfClose(rawTarget, 240.0)
+                                val projDist = tracker?.projectIfClose(rawTarget, 90.0)
 
                                 riderMarkerRef?.let { m ->
                                     m.setVisible(true)
@@ -265,29 +278,79 @@ fun PartnerPickupMapDialog(
                                             lineRef?.setPoints(tracker.remaining(projDist))
                                             lastRoadDist = projDist
                                             lastGeo = pt
-                                        } else if (projDist - prevD > 4.0) {
+                                            lastBearing = deg
+                                        } else if (kotlin.math.abs(projDist - prevD) > 4.0) {
                                             animator?.cancel()
+                                            val startDeg = lastBearing
+                                            val dDelta = kotlin.math.abs(projDist - prevD)
+                                            val animDur = when {
+                                                dDelta > 150 -> 1000L
+                                                dDelta > 60 -> 1300L
+                                                else -> 1600L
+                                            }
                                             animator = ValueAnimator.ofFloat(prevD.toFloat(), projDist.toFloat()).apply {
-                                                duration = 1600L
+                                                duration = animDur
                                                 interpolator = DecelerateInterpolator()
                                                 addUpdateListener { anim ->
                                                     val curD = (anim.animatedValue as Float).toDouble()
-                                                    val (pt, deg) = tracker.at(curD)
+                                                    val (pt, rawDeg) = tracker.at(curD)
+                                                    val targetDeg = if (projDist >= prevD) rawDeg else (rawDeg + 180f) % 360f
+                                                    val curDeg = startDeg + partnerAngleDelta(startDeg, targetDeg) * anim.animatedFraction
                                                     m.position = pt
-                                                    m.icon = createPartnerRiderArrow(context, deg)
+                                                    m.icon = createPartnerRiderArrow(context, curDeg)
                                                     lineRef?.setPoints(tracker.remaining(curD))
                                                     lastRoadDist = curD
                                                     lastGeo = pt
+                                                    lastBearing = curDeg
                                                     map.invalidate()
                                                 }
                                                 start()
                                             }
                                         }
-                                    } else if (lastGeo == null) {
-                                        lineRef?.setPoints(activeRoad)
-                                        m.position = rawTarget
-                                        m.icon = createPartnerRiderArrow(context, 0f)
-                                        lastGeo = rawTarget
+                                    } else {
+                                        // Rider took a different road -> live reroute (max once / 10s) & keep arrow moving!
+                                        val nowMs = System.currentTimeMillis()
+                                        if (activeRoad.size >= 2 && nowMs - lastRerouteMs >= 10_000L) {
+                                            lastRerouteMs = nowMs
+                                            rerouteTrigger++
+                                        }
+                                        lastRoadDist = null
+                                        lineRef?.setPoints(listOf(rawTarget, shopGeo))
+                                        val prev = lastGeo
+                                        if (prev == null) {
+                                            m.position = rawTarget
+                                            m.icon = createPartnerRiderArrow(context, lastBearing)
+                                            lastGeo = rawTarget
+                                        } else if (prev.distanceToAsDouble(rawTarget) > 4.0) {
+                                            val startDeg = lastBearing
+                                            val targetDeg = partnerBearingDeg(prev, rawTarget)
+                                            val angleDiff = partnerAngleDelta(startDeg, targetDeg)
+                                            val jumpD = prev.distanceToAsDouble(rawTarget)
+                                            val animDur = when {
+                                                jumpD > 150 -> 950L
+                                                jumpD > 60 -> 1250L
+                                                else -> 1550L
+                                            }
+                                            animator?.cancel()
+                                            animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                                                duration = animDur
+                                                interpolator = DecelerateInterpolator()
+                                                addUpdateListener { anim ->
+                                                    val f = anim.animatedValue as Float
+                                                    val cur = GeoPoint(
+                                                        prev.latitude + (rawTarget.latitude - prev.latitude) * f,
+                                                        prev.longitude + (rawTarget.longitude - prev.longitude) * f
+                                                    )
+                                                    val curDeg = startDeg + angleDiff * f
+                                                    m.position = cur
+                                                    m.icon = createPartnerRiderArrow(context, curDeg)
+                                                    lastGeo = cur
+                                                    lastBearing = curDeg
+                                                    map.invalidate()
+                                                }
+                                                start()
+                                            }
+                                        }
                                     }
                                 }
                             } else {
@@ -439,6 +502,13 @@ private class PartnerRoadTracker(private val pts: List<GeoPoint>) {
         if (out.size < 2) out.add(pts.last())
         return out
     }
+}
+
+private fun partnerAngleDelta(fromDeg: Float, toDeg: Float): Float {
+    var diff = (toDeg - fromDeg) % 360f
+    if (diff > 180f) diff -= 360f
+    if (diff < -180f) diff += 360f
+    return diff
 }
 
 private fun partnerBearingDeg(from: GeoPoint, to: GeoPoint): Float {
