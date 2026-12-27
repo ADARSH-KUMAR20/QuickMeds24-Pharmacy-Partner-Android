@@ -60,7 +60,9 @@ class PharmacyForegroundService : Service() {
                         val newestPending = repository.orders.value.firstOrNull {
                             it.status == com.quickmeds24.pharmacy.data.model.OrderRequestStatus.PENDING
                         }
-                        if (newestPending != null && OrderAlertManager.shouldAlert(newestPending.id, newestPending.waveNumber)) {
+                        if (newestPending == null) {
+                            OrderAlertManager.stopAlertSoundAndVibration(this@PharmacyForegroundService)
+                        } else if (OrderAlertManager.shouldAlert(newestPending.id, newestPending.waveNumber, newestPending.orderId)) {
                             wakeUpScreenAndLaunchOrderAlert(newestPending.id)
                         }
                     }

@@ -113,7 +113,8 @@ class RealPharmacyApiServiceImpl : PharmacyApiService {
                 )
             },
             waveNumber = waveNumber,
-            riderInfo = pickupInfo
+            riderInfo = pickupInfo,
+            backendOrderId = orderId
         )
     }
 

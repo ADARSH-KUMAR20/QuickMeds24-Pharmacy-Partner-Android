@@ -127,7 +127,9 @@ class OrdersViewModel(
                 val newestPending = repository.orders.value.firstOrNull {
                     it.status == OrderRequestStatus.PENDING
                 }
-                if (newestPending != null && OrderAlertManager.shouldAlert(newestPending.id, newestPending.waveNumber, newestPending.orderId)) {
+                if (newestPending == null) {
+                    OrderAlertManager.stopAlertSoundAndVibration(context)
+                } else if (OrderAlertManager.shouldAlert(newestPending.id, newestPending.waveNumber, newestPending.orderId)) {
                     // Always stop & replace the previous alert before firing the new one (never stack!)
                     OrderAlertManager.stopAlertSoundAndVibration(context)
                     OrderAlertManager.cancelOrderNotification(context, newestPending.id)

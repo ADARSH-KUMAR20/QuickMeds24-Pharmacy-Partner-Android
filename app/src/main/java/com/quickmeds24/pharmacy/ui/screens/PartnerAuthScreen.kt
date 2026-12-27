@@ -49,6 +49,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
+// Flip to true when Firebase Blaze / SMS OTP provider is ready
+private const val REQUIRE_PHONE_OTP = false
+
 private fun Context.findPartnerActivity(): Activity? {
     var ctx: Context? = this
     while (ctx is ContextWrapper) {
@@ -463,7 +466,8 @@ fun PartnerAuthScreen(
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
-                        if (regPhoneVerified) {
+                        if (REQUIRE_PHONE_OTP) {
+                            if (regPhoneVerified) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
@@ -521,8 +525,9 @@ fun PartnerAuthScreen(
                                 }
                             }
                         }
+                        }
                     }
-                    if (regPhoneOtpSent && !regPhoneVerified) {
+                    if (REQUIRE_PHONE_OTP && regPhoneOtpSent && !regPhoneVerified) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -843,8 +848,7 @@ fun PartnerAuthScreen(
                         enabled = !isLoading &&
                             regPharmacyName.isNotBlank() &&
                             isRegPhoneValid &&
-                            regPhoneVerified &&
-                            !regPhoneIdToken.isNullOrBlank() &&
+                            (!REQUIRE_PHONE_OTP || (regPhoneVerified && !regPhoneIdToken.isNullOrBlank())) &&
                             regEmailVerified &&
                             regDl.isNotBlank() &&
                             regAddress.isNotBlank() &&

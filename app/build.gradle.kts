@@ -77,6 +77,11 @@ dependencies {
     // Native OpenStreetMap SDK (fast 60fps street maps, zero WebView, zero billing)
     implementation("org.osmdroid:osmdroid-android:6.1.20")
 
+    // Socket.IO v4 WebSocket client for instant Shiprocket rider pushes (zero polling)
+    implementation("io.socket:socket.io-client:2.1.0") {
+        exclude(group = "org.json", module = "json")
+    }
+
     debugImplementation(libs.androidx.ui.tooling)
 }
 

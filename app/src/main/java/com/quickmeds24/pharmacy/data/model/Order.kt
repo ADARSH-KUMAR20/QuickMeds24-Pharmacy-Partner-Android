@@ -66,7 +66,8 @@ data class Order(
     val customerNote: String? = null,
     val items: List<OrderItem>,
     val waveNumber: Int = 1,
-    val riderInfo: RiderPickupInfo? = null
+    val riderInfo: RiderPickupInfo? = null,
+    val backendOrderId: String = ""
 ) {
     fun getRemainingSeconds(nowEpochMs: Long = System.currentTimeMillis()): Long {
         val diffMs = expiresAtEpochMs - nowEpochMs
